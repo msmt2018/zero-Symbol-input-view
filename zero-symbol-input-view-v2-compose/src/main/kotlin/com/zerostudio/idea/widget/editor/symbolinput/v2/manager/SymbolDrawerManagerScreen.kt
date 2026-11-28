@@ -91,8 +91,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -677,32 +675,44 @@ fun SymbolDrawerManagerScreen(
         if (groups.isEmpty()) {
             Text(context.getString(R.string.compose_manager_create_group_hint))
         } else {
-            ScrollableTabRow(
-                selectedTabIndex = selectedGroupIndex,
-                modifier = Modifier.fillMaxWidth(),
-                edgePadding = 0.dp
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.Start
             ) {
                 groups.forEachIndexed { index, group ->
-                    Tab(
-                        selected = index == selectedGroupIndex,
-                        onClick = {
-                            selectedGroupId = group.id
-                            selectedSymbolIds = emptySet()
-                        },
-                        text = {
-                            Box {
-                                Text(
-                                    group.title,
-                                    maxLines = 1,
-                                    modifier = Modifier.combinedClickable(
-                                        onClick = {
-                                            selectedGroupId = group.id
-                                            selectedSymbolIds = emptySet()
-                                        },
-                                        onLongClick = { groupMenuId = group.id }
-                                    )
+                    Column(
+                        modifier = Modifier
+                            .combinedClickable(
+                                onClick = {
+                                    selectedGroupId = group.id
+                                    selectedSymbolIds = emptySet()
+                                },
+                                onLongClick = { groupMenuId = group.id }
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = group.title,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (index == selectedGroupIndex) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .background(
+                                    if (index == selectedGroupIndex) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surface
                                 )
-                                DropdownMenu(
+                        )
+                        DropdownMenu(
                                     expanded = groupMenuId == group.id,
                                     onDismissRequest = { groupMenuId = null }
                                 ) {
@@ -772,8 +782,8 @@ fun SymbolDrawerManagerScreen(
                                     )
                                 }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
 
