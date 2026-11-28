@@ -61,7 +61,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,6 +89,8 @@ import com.zerostudio.idea.widget.drawer.core.DrawerStateHolder
 import com.zerostudio.idea.widget.drawer.core.rememberDrawerStateSnapshot
 import com.zerostudio.idea.widget.drawer.core.ExistingHeightAnchorStrategy
 import com.zerostudio.idea.widget.drawer.core.DrawerNestedScrollConnection
+import com.zerostudio.idea.widget.drawer.core.DrawerGestureOwner
+import com.zerostudio.idea.widget.drawer.core.DrawerGestureOwnership
 
 /**
  * Composition-owned state for the symbol drawer.
@@ -333,22 +334,24 @@ fun SymbolDrawer(
         // ownership until UP/CANCEL. Otherwise reaching the expanded anchor
         // mid-gesture enables the nested-scroll path as well, applying the same
         // finger movement through two input pipelines and producing height jitter.
-        var directGestureActive by remember(holder) { mutableStateOf(false) }
-        // Pointer positions delivered to a resizable Surface are local to that Surface.
-        // Its top edge moves while the drawer height changes, so local deltas feed the
-        // layout movement back into the next drag delta (visible as slow-drag jitter).
-        // Convert every sample to the stable composition-root coordinate space first.
-        var drawerCoordinates by remember(holder) { mutableStateOf<LayoutCoordinates?>(null) }
-        val nestedScrollConnection = remember(holder, density.density, minimumFlingVelocity) {
+        // Both input adapters share one lease. A direct pointer drag and a nested
+        // scroll gesture can never mutate the holder concurrently.
+        val gestureOwnership = remember(holder) { DrawerGestureOwnership() }
+        // LayoutCoordinates are read only from pointer callbacks. Keeping this
+        // reference outside snapshot state avoids recomposition on every placement.
+        val drawerCoordinates = remember(holder) { arrayOfNulls<LayoutCoordinates>(1) }
+        val nestedScrollConnection = remember(
+            holder,
+            gestureOwnership,
+            density.density,
+            minimumFlingVelocity
+        ) {
             DrawerNestedScrollConnection(
                 stateHolder = holder,
+                ownership = gestureOwnership,
                 minimumFlingVelocityPxPerSecond = minimumFlingVelocity,
-                // The symbol grid owns scrolling only when a gesture begins at
-                // the fully expanded anchor. At every intermediate height the
-                // direct drawer recognizer is the sole vertical-drag owner.
                 canStartNestedScroll = {
-                    !directGestureActive &&
-                        holder.currentHeightPx >= holder.anchors.maxOf { it.heightPx }
+                    holder.currentHeightPx >= holder.anchors.maxOf { it.heightPx }
                 }
             )
         }
@@ -391,7 +394,7 @@ fun SymbolDrawer(
                 .fillMaxWidth()
                 .height(drawerHeight)
                 .nestedScroll(nestedScrollConnection)
-                .onGloballyPositioned { drawerCoordinates = it }
+                .onGloballyPositioned { drawerCoordinates[0] = it }
                 .pointerInput(holder, minimumFlingVelocity) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -399,7 +402,7 @@ fun SymbolDrawer(
                         val isExpandedAtDown = expandedAtGestureStart.value
                         val dragFromIndicator = down.position.y <= indicatorBoundaryAtGestureStart.value
                         val velocityTracker = VelocityTracker()
-                        val downRootPosition = drawerCoordinates?.localToRoot(down.position) ?: down.position
+                        val downRootPosition = drawerCoordinates[0]?.localToRoot(down.position) ?: down.position
                         velocityTracker.addPosition(down.uptimeMillis, downRootPosition)
                         var lastRootPosition = downRootPosition
                         var axis = 0 // 0 = undecided, 1 = horizontal, 2 = vertical
@@ -414,7 +417,7 @@ fun SymbolDrawer(
                                 // Use root coordinates, not the changing Surface-local
                                 // coordinates. Resizing the drawer moves its local origin;
                                 // root-space samples preserve the real finger displacement.
-                                val rootPosition = drawerCoordinates?.localToRoot(change.position)
+                                val rootPosition = drawerCoordinates[0]?.localToRoot(change.position)
                                     ?: change.position
                                 velocityTracker.addPosition(change.uptimeMillis, rootPosition)
 
@@ -458,8 +461,9 @@ fun SymbolDrawer(
                                             holder.anchors.minOf { it.heightPx }
                                         else -> false
                                     }
-                                    if (shouldOwnDirectDrag) {
-                                        directGestureActive = true
+                                    if (shouldOwnDirectDrag &&
+                                        gestureOwnership.tryAcquire(DrawerGestureOwner.DIRECT_POINTER)
+                                    ) {
                                         holder.beginDrag()
                                         ownsDirectDrag = true
                                         // The movement that crossed touch slop is part of the
@@ -481,7 +485,6 @@ fun SymbolDrawer(
                                             minimumFlingVelocityPxPerSecond = minimumFlingVelocity
                                         )
                                     }
-                                    directGestureActive = false
                                     completed = true
                                     break
                                 }
@@ -490,8 +493,10 @@ fun SymbolDrawer(
                             if (!completed && ownsDirectDrag && holder.isDragging) {
                                 holder.cancelDrag()
                             }
-                            // Always release gesture ownership, including pointer cancellation.
-                            directGestureActive = false
+                            // Always release the lease, including pointer cancellation.
+                            if (ownsDirectDrag) {
+                                gestureOwnership.release(DrawerGestureOwner.DIRECT_POINTER)
+                            }
                         }
                     }
                 },
