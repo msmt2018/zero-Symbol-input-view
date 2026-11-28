@@ -173,6 +173,7 @@ fun SymbolDrawerManagerScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var selectedSymbolIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var dragWorkingOrder by remember { mutableStateOf<List<SymbolEntry>?>(null) }
+    var dragWorkingGroupId by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val effectiveUsageRepository = usageRepository ?: remember(context) {
@@ -662,12 +663,13 @@ fun SymbolDrawerManagerScreen(
                 }
             }
         }
-        LaunchedEffect(groupPagerState.currentPage) {
+        LaunchedEffect(groupPagerState.currentPage, groups.map { it.id }) {
             val pageGroup = groups.getOrNull(groupPagerState.currentPage)
             if (pageGroup != null && pageGroup.id != selectedGroupId) {
                 selectedGroupId = pageGroup.id
                 selectedSymbolIds = emptySet()
                 dragWorkingOrder = null
+                dragWorkingGroupId = null
                 draggingSymbolId = null
             }
         }
@@ -824,7 +826,9 @@ fun SymbolDrawerManagerScreen(
                         searchIncludesActionPayload
                     )
                 }
-                val pageDisplayedSymbols = if (group.id == selectedGroupId) {
+                // Reorder state belongs to the group where the drag began.
+                // Never display a previous page's working order in the selected page.
+                val pageDisplayedSymbols = if (group.id == dragWorkingGroupId) {
                     dragWorkingOrder ?: pageVisibleSymbols
                 } else {
                     pageVisibleSymbols
@@ -980,6 +984,7 @@ fun SymbolDrawerManagerScreen(
                                                                 .firstOrNull { it.key == symbol.id }?.let { info ->
                                                                     pointerX = info.offset.x + info.size.width - dragHandleCenterInsetPx
                                                                     pointerY = info.offset.y + info.size.height / 2f
+                                                                    dragWorkingGroupId = group.id
                                                                     dragWorkingOrder = group.symbols.toList()
                                                                     draggingSymbolId = symbol.id
                                                                 }
@@ -1009,6 +1014,7 @@ fun SymbolDrawerManagerScreen(
                                                         onDragEnd = {
                                                             val reordered = dragWorkingOrder
                                                             dragWorkingOrder = null
+                                                            dragWorkingGroupId = null
                                                             draggingSymbolId = null
                                                             if (reordered != null &&
                                                                 reordered.map { it.id } != group.symbols.map { it.id }
@@ -1018,6 +1024,7 @@ fun SymbolDrawerManagerScreen(
                                                         },
                                                         onDragCancel = {
                                                             dragWorkingOrder = null
+                                                            dragWorkingGroupId = null
                                                             draggingSymbolId = null
                                                         }
                                                     )
@@ -1299,13 +1306,19 @@ fun SymbolDrawerManagerScreen(
                 TextButton(onClick = {
                     val name = groupName.trim()
                     if (name.isNotEmpty()) {
-                        runUndoable(if (editingGroupId == null) context.getString(R.string.compose_ui_group_added) else context.getString(R.string.compose_ui_group_renamed)) {
+                        val saved = runUndoable(
+                            if (editingGroupId == null) context.getString(R.string.compose_ui_group_added)
+                            else context.getString(R.string.compose_ui_group_renamed)
+                        ) {
                             val currentId = editingGroupId
                             if (currentId == null) {
-                                selectedGroupId = manager.addGroup(name).id
-                            } else manager.renameGroup(currentId, name)
+                                val created = manager.addGroup(name)
+                                selectedGroupId = created.id
+                            } else {
+                                manager.renameGroup(currentId, name)
+                            }
                         }
-                        groupDialog = false
+                        if (saved) groupDialog = false
                     }
                 }) { Text(context.getString(R.string.compose_manager_save)) }
             },
