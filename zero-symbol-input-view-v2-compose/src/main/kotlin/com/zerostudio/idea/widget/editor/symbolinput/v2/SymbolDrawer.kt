@@ -465,11 +465,11 @@ fun SymbolDrawer(
                                         // The movement that crossed touch slop is part of the
                                         // gesture. Applying only the next event's delta drops
                                         // this initial distance and causes a visible jump/lag.
-                                        holder.dragBy(-total.y)
+                                        holder.dragBy(total.y)
                                         change.consume()
                                     }
                                 } else if (ownsDirectDrag && axis == 2 && deltaRootY != 0f) {
-                                    holder.dragBy(-deltaRootY)
+                                    holder.dragBy(deltaRootY)
                                     change.consume()
                                 }
                                 lastRootPosition = rootPosition
@@ -542,7 +542,12 @@ fun SymbolDrawer(
                             group = group,
                             config = layoutConfig,
                             settings = settings,
-                            userScrollEnabled = expansionFraction >= 0.999f && !drawerSnapshot.isDragging,
+                            // Keep the grid's nested-scroll chain attached for the entire drag.
+                            // Once the parent consumes the first downward delta,
+                            // drawerSnapshot.isDragging becomes true; using that flag
+                            // here disables the child mid-gesture and prevents further
+                            // unconsumed deltas from reaching the drawer.
+                            userScrollEnabled = expansionFraction >= 0.999f,
                             modifier = Modifier.fillMaxSize(),
                             onSymbolClick = { entry ->
                                 usageState?.recordRecentlyUsed(entry.id)
