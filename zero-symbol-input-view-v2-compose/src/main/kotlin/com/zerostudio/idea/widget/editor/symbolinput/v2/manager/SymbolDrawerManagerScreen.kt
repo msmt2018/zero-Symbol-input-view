@@ -613,7 +613,14 @@ fun SymbolDrawerManagerScreen(
         // the pointer is still using the original coordinates.
         if (draggingSymbolId != null) {
             Popup(
+                // Keep the preview pinned to the top edge of the manager window,
+                // above the tab row and symbol list. The negative offset reserves
+                // their full hit area instead of laying the preview over it.
                 alignment = androidx.compose.ui.Alignment.TopEnd,
+                offset = androidx.compose.ui.unit.IntOffset(
+                    x = 0,
+                    y = with(LocalDensity.current) { (-72).dp.roundToPx() }
+                ),
                 properties = PopupProperties(focusable = false)
             ) {
                 Card(Modifier.width(280.dp)) {
