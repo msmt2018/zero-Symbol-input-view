@@ -647,6 +647,14 @@ fun SymbolDrawerManagerScreen(
 
         val selectedGroupIndex = groups.indexOfFirst { it.id == selectedGroupId }
             .coerceIn(0, (groups.size - 1).coerceAtLeast(0))
+
+        // Both the floating drag preview and the explicit "more > preview"
+        // drawer share this state. Keep their visible page bound to the manager
+        // tabs, not to the preview drawer's previous internal page.
+        LaunchedEffect(selectedGroupId, groups) {
+            previewDrawerState.selectPage(selectedGroupIndex)
+        }
+
         val groupPagerState = rememberPagerState(
             initialPage = selectedGroupIndex,
             pageCount = { groups.size }
