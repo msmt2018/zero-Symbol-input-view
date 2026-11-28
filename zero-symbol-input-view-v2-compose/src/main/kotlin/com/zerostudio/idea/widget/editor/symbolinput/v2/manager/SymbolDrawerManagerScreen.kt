@@ -1161,6 +1161,28 @@ fun SymbolDrawerManagerScreen(
             }
             }
 
+        if (undoAction != null && undoLabel != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text(
+                    undoLabel.orEmpty(),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                TextButton(onClick = {
+                    runCatching { undoAction?.invoke() }
+                        .onSuccess { refresh() }
+                        .onFailure { errorMessage = it.message ?: context.getString(R.string.compose_ui_undo_operation_failed) }
+                    undoAction = null
+                    undoLabel = null
+                }) { Text(context.getString(R.string.compose_manager_undo)) }
+            }
+        }
+    }
+
     copyGroupSourceId?.let { sourceId ->
         val source = groups.firstOrNull { it.id == sourceId }
         AlertDialog(
@@ -1195,22 +1217,6 @@ fun SymbolDrawerManagerScreen(
         )
     }
 
-
-    if (undoAction != null && undoLabel != null) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(undoLabel.orEmpty(), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = {
-                runCatching { undoAction?.invoke() }
-                    .onSuccess { refresh() }
-                    .onFailure { errorMessage = it.message ?: context.getString(R.string.compose_ui_undo_operation_failed) }
-                undoAction = null
-                undoLabel = null
-            }) { Text(context.getString(R.string.compose_manager_undo)) }
-        }
-    }
 
     deleteGroupId?.let { groupId ->
         val group = groups.firstOrNull { it.id == groupId }
