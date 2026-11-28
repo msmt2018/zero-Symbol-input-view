@@ -784,6 +784,7 @@ fun SymbolDrawerManagerScreen(
                     }
                 }
             }
+        }
 
         if (searchVisible && searchFeatureVisible) {
             OutlinedTextField(
