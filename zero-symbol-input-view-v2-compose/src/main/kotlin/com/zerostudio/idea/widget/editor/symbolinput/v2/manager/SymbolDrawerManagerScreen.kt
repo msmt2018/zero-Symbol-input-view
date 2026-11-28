@@ -1032,6 +1032,11 @@ fun SymbolDrawerManagerScreen(
                                                             pointerX += dragAmount.x
                                                             pointerY += dragAmount.y
                                                             val targetId = symbolListState.layoutInfo.visibleItemsInfo
+                                                                // Exclude the dragged row itself. Its animated/reordered
+                                                                // position can otherwise become the nearest target and
+                                                                // cause the first row to oscillate between stale indices.
+                                                                .asSequence()
+                                                                .filter { it.key != symbol.id }
                                                                 .minByOrNull { info ->
                                                                     val dx = info.offset.x + info.size.width / 2f - pointerX
                                                                     val dy = info.offset.y + info.size.height / 2f - pointerY
