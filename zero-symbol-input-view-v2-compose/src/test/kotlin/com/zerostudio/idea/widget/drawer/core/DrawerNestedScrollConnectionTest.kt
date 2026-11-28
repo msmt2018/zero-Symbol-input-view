@@ -32,7 +32,7 @@ class DrawerNestedScrollConnectionTest {
     @Test
     fun cancelledNestedGestureCannotClaimLaterDirectPointerFling() = runBlocking {
         val holder = holder()
-        val connection = DrawerNestedScrollConnection(holder)
+        val connection = DrawerNestedScrollConnection(holder, DrawerGestureOwnership())
 
         // Start a nested-scroll gesture that this connection actually owns.
         val consumed = connection.onPreScroll(
@@ -60,7 +60,7 @@ class DrawerNestedScrollConnectionTest {
     @Test
     fun sideEffectScrollDoesNotMoveDrawerOrAcquireGestureOwnership() = runBlocking {
         val holder = holder()
-        val connection = DrawerNestedScrollConnection(holder)
+        val connection = DrawerNestedScrollConnection(holder, DrawerGestureOwnership())
         val initialHeight = holder.currentHeightPx
 
         val preConsumed = connection.onPreScroll(
@@ -89,7 +89,7 @@ class DrawerNestedScrollConnectionTest {
     @Test
     fun unrelatedNestedFlingDoesNotFinishDirectPointerDrag() = runBlocking {
         val holder = holder()
-        val connection = DrawerNestedScrollConnection(holder)
+        val connection = DrawerNestedScrollConnection(holder, DrawerGestureOwnership())
 
         // A direct pointer pipeline can put the shared holder into dragging
         // state without this NestedScrollConnection consuming any scroll.
