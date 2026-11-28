@@ -288,16 +288,31 @@ fun DrawerContainer(
         }
     }
 
-    val dragState = remember(holder) {
-        DraggableState { delta -> holder.dragBy(delta) }
+    // Direct drag and nested scroll share one gesture lease. This prevents
+    // both input pipelines from applying the same physical gesture to the
+    // drawer state machine.
+    val gestureOwnership = remember(holder) {
+        com.zerostudio.idea.widget.drawer.core.DrawerGestureOwnership()
+    }
+    val dragState = remember(holder, gestureOwnership) {
+        DraggableState { delta ->
+            if (gestureOwnership.isOwnedBy(
+                    com.zerostudio.idea.widget.drawer.core.DrawerGestureOwner.DIRECT_POINTER
+                )
+            ) {
+                holder.dragBy(delta)
+            }
+        }
     }
     val nestedScrollConnection = remember(
         holder,
+        gestureOwnership,
         config.style.motion.minimumFlingVelocityDp,
         density.density
     ) {
         com.zerostudio.idea.widget.drawer.core.DrawerNestedScrollConnection(
             stateHolder = holder,
+            ownership = gestureOwnership,
             minimumFlingVelocityPxPerSecond =
                 config.style.motion.minimumFlingVelocityDp * density.density
         )
@@ -344,12 +359,25 @@ fun DrawerContainer(
                     state = dragState,
                     orientation = Orientation.Vertical,
                     enabled = config.enableDrag,
-                    onDragStarted = { holder.beginDrag() },
+                    onDragStarted = {
+                        if (gestureOwnership.tryAcquire(
+                                com.zerostudio.idea.widget.drawer.core.DrawerGestureOwner.DIRECT_POINTER
+                            )
+                        ) {
+                            holder.beginDrag()
+                        }
+                    },
                     onDragStopped = { velocity ->
-                        holder.endDrag(
-                            fingerVelocityY = velocity,
-                            minimumFlingVelocityPxPerSecond = config.style.motion.minimumFlingVelocityDp * density.density
-                        )
+                        if (gestureOwnership.release(
+                                com.zerostudio.idea.widget.drawer.core.DrawerGestureOwner.DIRECT_POINTER
+                            )
+                        ) {
+                            holder.endDrag(
+                                fingerVelocityY = velocity,
+                                minimumFlingVelocityPxPerSecond =
+                                    config.style.motion.minimumFlingVelocityDp * density.density
+                            )
+                        }
                     }
                 ),
             color = surfaceColor,
