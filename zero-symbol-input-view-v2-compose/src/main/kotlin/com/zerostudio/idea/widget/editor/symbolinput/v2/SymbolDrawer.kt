@@ -425,8 +425,15 @@ fun SymbolDrawer(
                                         // anywhere that is not already being consumed by
                                         // scrollable content. The list keeps first refusal;
                                         // the drawer handles blank/non-scrollable surface areas.
-                                        isExpandedAtDown -> total.y > 0f &&
-                                            (dragFromIndicator || !change.isConsumed)
+                                        // At the expanded anchor, the symbol grid's nested-scroll
+                                        // chain owns downward movement: it first scrolls its content,
+                                        // then hands the unconsumed remainder to the drawer. Starting
+                                        // a second direct drag from the same grid pointer stream races
+                                        // that nested-scroll owner and applies the delta twice. The
+                                        // indicator is outside the grid's scroll chain, so it remains
+                                        // the direct collapse target. The complete symbol surface is
+                                        // still draggable at every collapsed/intermediate height.
+                                        isExpandedAtDown -> total.y > 0f && dragFromIndicator
                                         // At every intermediate/collapsed height, the drawer
                                         // owns vertical movement in either useful direction:
                                         // upward expands and downward collapses. At the minimum
