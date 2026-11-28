@@ -780,9 +780,7 @@ fun SymbolDrawerManagerScreen(
                                             deleteGroupId = group.id
                                         }
                                     )
-                                }
-                            }
-                        )
+                        }
                     }
                 }
             }
