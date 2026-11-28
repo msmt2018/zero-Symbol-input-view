@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -124,10 +125,7 @@ private fun SymbolCell(
             Icon(
                 imageVector = Icons.Outlined.Settings,
                 contentDescription = "Settings",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(config.cellHeightDp.coerceAtLeast(config.minimumTouchTargetDp).dp)
-                    .padding(vertical = 6.dp),
+                modifier = Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.onSurface
             )
         } else if (settings.showSymbolLabels) {
