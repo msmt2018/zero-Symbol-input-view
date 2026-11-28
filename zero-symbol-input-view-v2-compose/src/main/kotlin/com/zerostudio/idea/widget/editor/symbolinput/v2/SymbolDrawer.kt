@@ -385,10 +385,6 @@ fun SymbolDrawer(
         // this parent connection when it reaches the first row.
         val fullyExpanded = expansionFraction >= 0.999f
         val expandedAtGestureStart = rememberUpdatedState(fullyExpanded)
-        val indicatorDragBoundaryPx = with(density) {
-            layoutConfig.indicatorHeightDp.dp.toPx()
-        }
-        val indicatorBoundaryAtGestureStart = rememberUpdatedState(indicatorDragBoundaryPx)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
