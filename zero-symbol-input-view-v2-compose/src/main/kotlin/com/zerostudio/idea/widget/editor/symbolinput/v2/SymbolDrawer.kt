@@ -400,7 +400,6 @@ fun SymbolDrawer(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val pointerId = down.id
                         val isExpandedAtDown = expandedAtGestureStart.value
-                        val dragFromIndicator = down.position.y <= indicatorBoundaryAtGestureStart.value
                         val velocityTracker = VelocityTracker()
                         val downRootPosition = drawerCoordinates[0]?.localToRoot(down.position) ?: down.position
                         velocityTracker.addPosition(down.uptimeMillis, downRootPosition)
@@ -435,22 +434,14 @@ fun SymbolDrawer(
                                     // Reaching the expanded anchor mid-drag must not disable
                                     // this pointer pipeline before UP and strand isDragging.
                                     val shouldOwnDirectDrag = axis == 2 && when {
-                                        // At the fully expanded anchor, the symbol grid owns
-                                        // scrolling. Only a downward gesture beginning on the
-                                        // indicator/handle is a direct drawer-collapse gesture.
-                                        // At the expanded anchor, allow a downward drag
-                                        // anywhere that is not already being consumed by
-                                        // scrollable content. The list keeps first refusal;
-                                        // the drawer handles blank/non-scrollable surface areas.
                                         // At the expanded anchor, the symbol grid's nested-scroll
-                                        // chain owns downward movement: it first scrolls its content,
-                                        // then hands the unconsumed remainder to the drawer. Starting
-                                        // a second direct drag from the same grid pointer stream races
-                                        // that nested-scroll owner and applies the delta twice. The
-                                        // indicator is outside the grid's scroll chain, so it remains
-                                        // the direct collapse target. The complete symbol surface is
-                                        // still draggable at every collapsed/intermediate height.
-                                        isExpandedAtDown -> total.y > 0f && dragFromIndicator
+                                        // chain gets first refusal. It scrolls its content first and
+                                        // forwards any unconsumed downward distance to the drawer.
+                                        // The shared gesture lease prevents this direct pointer path
+                                        // from competing with nested scroll, so downward collapse can
+                                        // begin anywhere on the symbol surface, not only on the tab
+                                        // indicator/handle.
+                                        isExpandedAtDown -> total.y > 0f
                                         // At every intermediate/collapsed height, the drawer
                                         // owns vertical movement in either useful direction:
                                         // upward expands and downward collapses. At the minimum
