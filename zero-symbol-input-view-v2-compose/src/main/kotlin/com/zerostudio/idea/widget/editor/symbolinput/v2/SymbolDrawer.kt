@@ -37,6 +37,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -332,6 +334,11 @@ fun SymbolDrawer(
         // mid-gesture enables the nested-scroll path as well, applying the same
         // finger movement through two input pipelines and producing height jitter.
         var directGestureActive by remember(holder) { mutableStateOf(false) }
+        // Pointer positions delivered to a resizable Surface are local to that Surface.
+        // Its top edge moves while the drawer height changes, so local deltas feed the
+        // layout movement back into the next drag delta (visible as slow-drag jitter).
+        // Convert every sample to the stable composition-root coordinate space first.
+        var drawerCoordinates by remember(holder) { mutableStateOf<LayoutCoordinates?>(null) }
         val nestedScrollConnection = remember(holder, density.density, minimumFlingVelocity) {
             DrawerNestedScrollConnection(
                 stateHolder = holder,
@@ -384,6 +391,7 @@ fun SymbolDrawer(
                 .fillMaxWidth()
                 .height(drawerHeight)
                 .nestedScroll(nestedScrollConnection)
+                .onGloballyPositioned { drawerCoordinates = it }
                 .pointerInput(holder, minimumFlingVelocity) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -391,8 +399,9 @@ fun SymbolDrawer(
                         val isExpandedAtDown = expandedAtGestureStart.value
                         val dragFromIndicator = down.position.y <= indicatorBoundaryAtGestureStart.value
                         val velocityTracker = VelocityTracker()
-                        velocityTracker.addPosition(down.uptimeMillis, down.position)
-                        var lastPosition = down.position
+                        val downRootPosition = drawerCoordinates?.localToRoot(down.position) ?: down.position
+                        velocityTracker.addPosition(down.uptimeMillis, downRootPosition)
+                        var lastRootPosition = downRootPosition
                         var axis = 0 // 0 = undecided, 1 = horizontal, 2 = vertical
                         var ownsDirectDrag = false
                         var completed = false
@@ -402,10 +411,15 @@ fun SymbolDrawer(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == pointerId }
                                     ?: break
-                                velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                // Use root coordinates, not the changing Surface-local
+                                // coordinates. Resizing the drawer moves its local origin;
+                                // root-space samples preserve the real finger displacement.
+                                val rootPosition = drawerCoordinates?.localToRoot(change.position)
+                                    ?: change.position
+                                velocityTracker.addPosition(change.uptimeMillis, rootPosition)
 
-                                val delta = change.position - lastPosition
-                                val total = change.position - down.position
+                                val deltaRootY = rootPosition.y - lastRootPosition.y
+                                val total = rootPosition - downRootPosition
                                 if (axis == 0 && total.getDistance() > viewConfiguration.touchSlop) {
                                     axis = when {
                                         kotlin.math.abs(total.x) >
@@ -451,14 +465,14 @@ fun SymbolDrawer(
                                         // The movement that crossed touch slop is part of the
                                         // gesture. Applying only the next event's delta drops
                                         // this initial distance and causes a visible jump/lag.
-                                        holder.dragBy(total.y)
+                                        holder.dragBy(-total.y)
                                         change.consume()
                                     }
-                                } else if (ownsDirectDrag && axis == 2 && delta.y != 0f) {
-                                    holder.dragBy(delta.y)
+                                } else if (ownsDirectDrag && axis == 2 && deltaRootY != 0f) {
+                                    holder.dragBy(-deltaRootY)
                                     change.consume()
                                 }
-                                lastPosition = change.position
+                                lastRootPosition = rootPosition
 
                                 if (!change.pressed) {
                                     if (ownsDirectDrag && holder.isDragging) {
