@@ -133,9 +133,13 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.model.ClipboardOperation
 import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolAction
 import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolGroup
 import com.zerostudio.idea.widget.editor.symbolinput.v2.SymbolDrawer
+import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.SymbolDrawerSettings
 import com.zerostudio.idea.widget.editor.symbolinput.v2.rememberSymbolDrawerState
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.rememberJsonDocumentPicker
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
 
 /**
@@ -636,6 +640,7 @@ fun SymbolDrawerManagerScreen(
                                 groups = embeddedPreviewGroups,
                                 modifier = Modifier.fillMaxSize(),
                                 state = previewDrawerState,
+                                settings = SymbolDrawerSettings(showFullSymbolLabels = true),
                                 onSymbolClick = {},
                                 onSymbolLongClick = null
                             )
@@ -995,6 +1000,7 @@ fun SymbolDrawerManagerScreen(
                                                     ) return@pointerInput
                                                     var pointerX = 0f
                                                     var pointerY = 0f
+                                                    var edgeScrollJob: Job? = null
                                                     detectDragGesturesAfterLongPress(
                                                         onDragStart = {
                                                             symbolListState.layoutInfo.visibleItemsInfo
@@ -1004,6 +1010,21 @@ fun SymbolDrawerManagerScreen(
                                                                     dragWorkingGroupId = group.id
                                                                     dragWorkingOrder = group.symbols.toList()
                                                                     draggingSymbolId = symbol.id
+                                                                    edgeScrollJob?.cancel()
+                                                                    edgeScrollJob = compositionScope.launch {
+                                                                        val edgeSize = with(density) { 64.dp.toPx() }
+                                                                        while (draggingSymbolId == symbol.id) {
+                                                                            val viewportEnd = symbolListState.layoutInfo.viewportEndOffset.toFloat()
+                                                                            val distance = when {
+                                                                                pointerY < edgeSize -> -((edgeSize - pointerY) / edgeSize).coerceIn(0f, 1f) * 28f
+                                                                                pointerY > viewportEnd - edgeSize ->
+                                                                                    ((pointerY - (viewportEnd - edgeSize)) / edgeSize).coerceIn(0f, 1f) * 28f
+                                                                                else -> 0f
+                                                                            }
+                                                                            if (distance != 0f) symbolListState.scrollBy(distance)
+                                                                            delay(16)
+                                                                        }
+                                                                    }
                                                                 }
                                                         },
                                                         onDrag = { change, dragAmount ->
@@ -1029,6 +1050,8 @@ fun SymbolDrawerManagerScreen(
                                                             }
                                                         },
                                                         onDragEnd = {
+                                                            edgeScrollJob?.cancel()
+                                                            edgeScrollJob = null
                                                             val reordered = dragWorkingOrder
                                                             dragWorkingOrder = null
                                                             dragWorkingGroupId = null
@@ -1040,6 +1063,8 @@ fun SymbolDrawerManagerScreen(
                                                             }
                                                         },
                                                         onDragCancel = {
+                                                            edgeScrollJob?.cancel()
+                                                            edgeScrollJob = null
                                                             dragWorkingOrder = null
                                                             dragWorkingGroupId = null
                                                             draggingSymbolId = null
