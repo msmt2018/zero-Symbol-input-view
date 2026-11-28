@@ -1181,7 +1181,6 @@ fun SymbolDrawerManagerScreen(
                 }) { Text(context.getString(R.string.compose_manager_undo)) }
             }
         }
-    }
 
     copyGroupSourceId?.let { sourceId ->
         val source = groups.firstOrNull { it.id == sourceId }
