@@ -103,6 +103,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -149,6 +150,7 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.rememberSymbolDrawerStat
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.rememberJsonDocumentPicker
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
 
@@ -995,40 +997,46 @@ fun SymbolDrawerManagerScreen(
                                     try {
                                             val edgeScrollJob = launch {
                                                 val edgeSize = 56.dp.toPx()
-                                                var previousFrameNanos = 0L
                                                 while (draggingSymbolId == symbolId) {
-                                                    val frameNanos = withFrameNanos { it }
-                                                    val frameSeconds = if (previousFrameNanos == 0L) 0f
-                                                    else ((frameNanos - previousFrameNanos) / 1_000_000_000f)
-                                                        .coerceIn(0f, 0.05f)
-                                                    previousFrameNanos = frameNanos
+                                                    // Suspend outside the edge zone instead of requesting frames
+                                                    // continuously during ordinary center-viewport dragging.
+                                                    snapshotFlow {
+                                                        val layout = symbolListState.layoutInfo
+                                                        val start = layout.viewportStartOffset.toFloat()
+                                                        val end = layout.viewportEndOffset.toFloat()
+                                                        dragPointerPosition.y < start + edgeSize ||
+                                                            dragPointerPosition.y > end - edgeSize
+                                                    }.first { it }
 
-                                                    val layout = symbolListState.layoutInfo
-                                                    val viewportStart = layout.viewportStartOffset.toFloat()
-                                                    val viewportEnd = layout.viewportEndOffset.toFloat()
-                                                    val edgeFraction = when {
-                                                        pointerPosition.y < viewportStart + edgeSize ->
-                                                            -((viewportStart + edgeSize - pointerPosition.y) / edgeSize)
-                                                                .coerceIn(0f, 1f)
-                                                        pointerPosition.y > viewportEnd - edgeSize ->
-                                                            ((pointerPosition.y - (viewportEnd - edgeSize)) / edgeSize)
-                                                                .coerceIn(0f, 1f)
-                                                        else -> 0f
-                                                    }
-                                                    if (edgeFraction != 0f && frameSeconds > 0f) {
-                                                        // Express the cap in dp/s so density does not
-                                                        // change the perceived edge-scroll speed. A
-                                                        // quadratic curve avoids a sudden jump to a
-                                                        // high speed as soon as the pointer enters
-                                                        // the edge activation zone.
-                                                        val easedEdgeFraction =
-                                                            edgeFraction * abs(edgeFraction)
-                                                        val maxAutoScrollPxPerSecond = 120.dp.toPx()
-                                                        val distance =
-                                                            easedEdgeFraction * maxAutoScrollPxPerSecond * frameSeconds
-                                                        val consumed = symbolListState.scrollBy(distance)
-                                                        if (consumed != 0f) {
-                                                            updateReorderTarget(forceForAutoScroll = true)
+                                                    var previousFrameNanos = 0L
+                                                    while (draggingSymbolId == symbolId) {
+                                                        val frameNanos = withFrameNanos { it }
+                                                        val frameSeconds = if (previousFrameNanos == 0L) 0f
+                                                        else ((frameNanos - previousFrameNanos) / 1_000_000_000f)
+                                                            .coerceIn(0f, 0.05f)
+                                                        previousFrameNanos = frameNanos
+
+                                                        val layout = symbolListState.layoutInfo
+                                                        val viewportStart = layout.viewportStartOffset.toFloat()
+                                                        val viewportEnd = layout.viewportEndOffset.toFloat()
+                                                        val edgeFraction = when {
+                                                            pointerPosition.y < viewportStart + edgeSize ->
+                                                                -((viewportStart + edgeSize - pointerPosition.y) / edgeSize)
+                                                                    .coerceIn(0f, 1f)
+                                                            pointerPosition.y > viewportEnd - edgeSize ->
+                                                                ((pointerPosition.y - (viewportEnd - edgeSize)) / edgeSize)
+                                                                    .coerceIn(0f, 1f)
+                                                            else -> 0f
+                                                        }
+                                                        if (edgeFraction == 0f) break
+                                                        if (frameSeconds > 0f) {
+                                                            val easedEdgeFraction = edgeFraction * abs(edgeFraction)
+                                                            val maxAutoScrollPxPerSecond = 120.dp.toPx()
+                                                            val distance = easedEdgeFraction * maxAutoScrollPxPerSecond * frameSeconds
+                                                            val consumed = symbolListState.scrollBy(distance)
+                                                            if (consumed != 0f) {
+                                                                updateReorderTarget(forceForAutoScroll = true)
+                                                            }
                                                         }
                                                     }
                                                 }
