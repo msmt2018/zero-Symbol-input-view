@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zerostudio.idea.widget.editor.symbolinput.v2.data.ObservableSymbolGroupRepository
@@ -219,6 +220,54 @@ class SymbolManagerManualGestureTest {
         assertTrue(
             "A stationary center-viewport pointer must not trigger edge auto-scroll; first item moved ${afterStationaryHold.top - firstBounds.top}px",
             abs(afterStationaryHold.top - firstBounds.top) <= tolerancePx
+        )
+    }
+
+    @Test
+    fun edgeAutoScrollNeverExceedsTwoHundredDpPerSecond() {
+        val repository = ManualTestRepository(listOf(sampleGroup()))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val lazyGrid = compose.onNodeWithTag("symbol-manager-lazy-grid-manual-test-group")
+        val firstBounds = compose.onNodeWithTag("symbol-manager-item-1")
+            .fetchSemanticsNode().boundsInRoot
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+        val start = Offset(
+            x = firstBounds.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
+            y = firstBounds.center.y - gridBounds.top
+        )
+        val edgePoint = Offset(
+            x = start.x,
+            y = gridBounds.height - with(compose.density) { 8.dp.toPx() }
+        )
+        fun scrollPositionPx(): Float =
+            lazyGrid.fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+                ?.value?.invoke()
+                ?: error("LazyGrid vertical scroll semantics are unavailable")
+
+        val beforeScroll = scrollPositionPx()
+        grid.performTouchInput {
+            down(start)
+            advanceEventTime(700)
+            moveTo(edgePoint)
+            advanceEventTime(2_000)
+        }
+        val afterScroll = scrollPositionPx()
+        grid.performTouchInput { cancel() }
+        compose.waitForIdle()
+
+        val distancePx = afterScroll - beforeScroll
+        val maxDistancePx = with(compose.density) { 410.dp.toPx() }
+        assertTrue("Entering the bottom edge zone should scroll the list", distancePx > 0f)
+        assertTrue(
+            "Two seconds of edge auto-scroll must stay within the 200dp/s cap; actual=${with(compose.density) { distancePx.toDp().value }}dp",
+            distancePx <= maxDistancePx
         )
     }
 
