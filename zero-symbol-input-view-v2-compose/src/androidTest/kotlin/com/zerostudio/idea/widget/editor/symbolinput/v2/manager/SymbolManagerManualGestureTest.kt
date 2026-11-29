@@ -84,7 +84,8 @@ class SymbolManagerManualGestureTest {
             down(start)
             advanceEventTime(700)
         }
-        compose.waitForIdle()
+        // Do not wait for global idleness while a drag is active: the edge-scroll
+        // frame loop intentionally remains alive until the pointer is released.
         compose.onNodeWithTag("symbol-manager-drag-preview").assertDoesNotExist()
 
         grid.performTouchInput {
