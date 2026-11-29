@@ -105,6 +105,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -205,6 +207,8 @@ fun SymbolDrawerManagerScreen(
     var favoritesDialog by remember { mutableStateOf(false) }
     var recentDialog by remember { mutableStateOf(false) }
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
+    var dragPointerPosition by remember { mutableStateOf(Offset.Zero) }
+    var dragTouchOffset by remember { mutableStateOf(Offset.Zero) }
     var batchMode by remember { mutableStateOf(false) }
     var undoLabel by remember { mutableStateOf<String?>(null) }
     var operationMessage by remember { mutableStateOf<String?>(null) }
@@ -920,6 +924,11 @@ fun SymbolDrawerManagerScreen(
                                         ?: return@awaitEachGesture
 
                                     var pointerPosition = longPress.position
+                                    dragPointerPosition = pointerPosition
+                                    dragTouchOffset = pointerPosition - Offset(
+                                        hitItem.offset.x.toFloat(),
+                                        hitItem.offset.y.toFloat()
+                                    )
                                     longPress.consume()
                                     dragWorkingGroupId = group.id
                                     // The drag is only enabled for the unfiltered ALL view.
@@ -1039,6 +1048,7 @@ fun SymbolDrawerManagerScreen(
                                                     change.consume()
                                                     if (isNormalRelease) {
                                                         pointerPosition = change.position
+                                                        dragPointerPosition = pointerPosition
                                                         updateReorderTarget()
                                                         releasedNormally = true
                                                     }
@@ -1046,6 +1056,7 @@ fun SymbolDrawerManagerScreen(
                                                 }
                                                 change.consume()
                                                 pointerPosition = change.position
+                                                dragPointerPosition = pointerPosition
                                                 updateReorderTarget()
                                             }
                                             edgeScrollJob.cancel()
@@ -1054,6 +1065,8 @@ fun SymbolDrawerManagerScreen(
                                         dragWorkingOrder = null
                                         dragWorkingGroupId = null
                                         draggingSymbolId = null
+                                        dragPointerPosition = Offset.Zero
+                                        dragTouchOffset = Offset.Zero
                                         if (releasedNormally && reordered != null &&
                                             reordered.map { it.id } != group.symbols.map { it.id }
                                         ) {
@@ -1079,14 +1092,28 @@ fun SymbolDrawerManagerScreen(
                                     animationSpec = spring(dampingRatio = 0.62f, stiffness = 520f),
                                     label = "symbol-reorder-scale"
                                 )
+                                val isDraggedItem = draggingSymbolId == symbol.id
+                                val draggedItemLayoutOffset = if (isDraggedItem) {
+                                    symbolListState.layoutInfo.visibleItemsInfo
+                                        .firstOrNull { it.key == symbol.id }?.offset
+                                } else null
                                 Card(
                                     modifier = (if (draggingSymbolId == null) Modifier.animateItem() else Modifier)
                                         .testTag("symbol-manager-item-${symbol.id}")
+                                        .zIndex(if (isDraggedItem) 1f else 0f)
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
-                                            alpha = if (draggingSymbolId == symbol.id) 0f else 1f
-                                            shadowElevation = if (dragScale > 1f) 10.dp.toPx() else 0f
+                                            if (isDraggedItem && draggedItemLayoutOffset != null) {
+                                                translationX = dragPointerPosition.x -
+                                                    draggedItemLayoutOffset.x - dragTouchOffset.x
+                                                translationY = dragPointerPosition.y -
+                                                    draggedItemLayoutOffset.y - dragTouchOffset.y
+                                            }
+                                            // Keep the actual LazyGrid item visible and move it with
+                                            // the pointer. No floating preview or transparent source.
+                                            alpha = 1f
+                                            shadowElevation = if (isDraggedItem) 10.dp.toPx() else 0f
                                         }
                                 ) {
                                     Box {
