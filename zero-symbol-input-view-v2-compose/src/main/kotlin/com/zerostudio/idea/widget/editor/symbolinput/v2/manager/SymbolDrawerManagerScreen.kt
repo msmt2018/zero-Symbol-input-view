@@ -542,6 +542,30 @@ fun SymbolDrawerManagerScreen(
             }
         }
 
+        // Keep undo controls in the header area, directly below Close.
+        // This reserves its own layout space and never overlays the symbol grid.
+        if (undoAction != null && undoLabel != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(end = 8.dp, top = 2.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text(
+                    undoLabel.orEmpty(),
+                    modifier = Modifier.widthIn(max = 220.dp).padding(end = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = {
+                    runCatching { undoAction?.invoke() }
+                        .onSuccess { refresh() }
+                        .onFailure { errorMessage = it.message ?: context.getString(R.string.compose_ui_undo_operation_failed) }
+                    undoAction = null
+                    undoLabel = null
+                }) { Text(context.getString(R.string.compose_manager_undo)) }
+            }
+        }
+
         operationMessage?.let { message ->
             Card(Modifier.fillMaxWidth()) {
                 Row(
@@ -1257,26 +1281,7 @@ fun SymbolDrawerManagerScreen(
             }
             }
 
-        if (undoAction != null && undoLabel != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-            ) {
-                Text(
-                    undoLabel.orEmpty(),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                TextButton(onClick = {
-                    runCatching { undoAction?.invoke() }
-                        .onSuccess { refresh() }
-                        .onFailure { errorMessage = it.message ?: context.getString(R.string.compose_ui_undo_operation_failed) }
-                    undoAction = null
-                    undoLabel = null
-                }) { Text(context.getString(R.string.compose_manager_undo)) }
-            }
-        }
+
 
     copyGroupSourceId?.let { sourceId ->
         val source = groups.firstOrNull { it.id == sourceId }
