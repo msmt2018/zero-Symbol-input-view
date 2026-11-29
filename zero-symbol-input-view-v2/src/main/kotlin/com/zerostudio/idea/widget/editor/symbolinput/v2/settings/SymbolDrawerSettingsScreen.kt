@@ -236,7 +236,12 @@ class SymbolDrawerSettingsScreen(
             // hierarchies. Defer the range calculation to that ScrollView's
             // queue so its final laid-out child height is used.
             target.post {
-                if (activeScrollView !== target || !target.isAttachedToWindow) {
+                // Reflow restoration is also used by hosts that measure/layout
+                // this settings surface before attaching it to a window (for
+                // example editor previews and deterministic layout tests).
+                // The active-view identity is the relevant stale-callback guard;
+                // attachment is not required for ScrollView.scrollTo().
+                if (activeScrollView !== target) {
                     return@post
                 }
                 val pageHeight = target.getChildAt(0)?.height ?: 0
