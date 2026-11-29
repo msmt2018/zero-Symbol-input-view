@@ -585,9 +585,9 @@ fun SymbolDrawerManagerScreen(
             }
         }
 
-        // Explicit preview mode remains part of the manager's normal layout.
-        // The transient reorder preview is drawn inside the grid viewport as a
-        // non-interactive overlay, so it cannot intercept the active pointer.
+        // Explicit data preview mode remains part of the manager's normal layout.
+        // Item reordering itself moves the original LazyGrid item and creates no
+        // floating overlay, preserving the active pointer stream.
         if (previewModeActive) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
