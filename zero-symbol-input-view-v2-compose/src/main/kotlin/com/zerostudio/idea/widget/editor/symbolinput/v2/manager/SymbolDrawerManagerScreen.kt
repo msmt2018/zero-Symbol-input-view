@@ -112,6 +112,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.widget.editor.symbolinput.v2.compose.R
@@ -1028,8 +1029,15 @@ fun SymbolDrawerManagerScreen(
                                                 val change = event.changes.firstOrNull { it.id == longPress.id }
                                                     ?: continue
                                                 if (!change.pressed) {
+                                                    // Compose dispatches cancellation as a synthetic up
+                                                    // whose down-change is already consumed. Check the
+                                                    // transition before consuming this event ourselves:
+                                                    // changedToUp() is true for a physical release, but
+                                                    // false for the pre-consumed cancellation transition.
+                                                    val isNormalRelease =
+                                                        event.type == PointerEventType.Release && change.changedToUp()
                                                     change.consume()
-                                                    if (event.type == PointerEventType.Release) {
+                                                    if (isNormalRelease) {
                                                         pointerPosition = change.position
                                                         updateReorderTarget()
                                                         releasedNormally = true
