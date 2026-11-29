@@ -217,6 +217,7 @@ fun SymbolDrawerManagerScreen(
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
     var dragPointerPosition by remember { mutableStateOf(Offset.Zero) }
     var dragTouchOffset by remember { mutableStateOf(Offset.Zero) }
+    var dragTranslationYPx by remember { mutableStateOf(0f) }
     var edgeAutoScrollDistancePx by remember { mutableStateOf(0f) }
     var edgeAutoScrollElapsedSeconds by remember { mutableStateOf(0f) }
     var batchMode by remember { mutableStateOf(false) }
@@ -908,14 +909,9 @@ fun SymbolDrawerManagerScreen(
                             Modifier.fillMaxWidth().weight(1f)
                                 .testTag("symbol-manager-grid-${group.id}")
                                 .semantics {
-                                    val draggedOffset = draggingSymbolId?.let { id ->
-                                        symbolListState.layoutInfo.visibleItemsInfo
-                                            .firstOrNull { it.key == id }?.offset
-                                    }
-                                    if (draggedOffset != null) {
-                                        this[SymbolManagerDragTranslationYKey] =
-                                            dragPointerPosition.y - draggedOffset.y - dragTouchOffset.y
-                                    }
+                                    // Keep semantics available even when reordering temporarily moves
+                                    // the dragged item outside LazyGrid's visible item window.
+                                    this[SymbolManagerDragTranslationYKey] = dragTranslationYPx
                                     this[SymbolManagerAutoScrollDistanceYKey] = edgeAutoScrollDistancePx
                                     this[SymbolManagerAutoScrollElapsedSecondsKey] = edgeAutoScrollElapsedSeconds
                                 }
@@ -947,6 +943,7 @@ fun SymbolDrawerManagerScreen(
 
                                     var pointerPosition = longPress.position
                                     dragPointerPosition = pointerPosition
+                                    dragTranslationYPx = 0f
                                     dragTouchOffset = pointerPosition - Offset(
                                         hitItem.offset.x.toFloat(),
                                         hitItem.offset.y.toFloat()
@@ -1019,11 +1016,8 @@ fun SymbolDrawerManagerScreen(
                                                     // Suspend outside the edge zone instead of requesting frames
                                                     // continuously during ordinary center-viewport dragging.
                                                     snapshotFlow {
-                                                        val layout = symbolListState.layoutInfo
-                                                        val start = layout.viewportStartOffset.toFloat()
-                                                        val end = layout.viewportEndOffset.toFloat()
-                                                        dragPointerPosition.y < start + edgeSize ||
-                                                            dragPointerPosition.y > end - edgeSize
+                                                        dragPointerPosition.y < edgeSize ||
+                                                            dragPointerPosition.y > size.height - edgeSize
                                                     }.first { it }
 
                                                     var previousFrameNanos = 0L
@@ -1034,9 +1028,8 @@ fun SymbolDrawerManagerScreen(
                                                             .coerceIn(0f, 0.05f)
                                                         previousFrameNanos = frameNanos
 
-                                                        val layout = symbolListState.layoutInfo
-                                                        val viewportStart = layout.viewportStartOffset.toFloat()
-                                                        val viewportEnd = layout.viewportEndOffset.toFloat()
+                                                        val viewportStart = 0f
+                                                        val viewportEnd = size.height.toFloat()
                                                         val edgeFraction = when {
                                                             pointerPosition.y < viewportStart + edgeSize ->
                                                                 -((viewportStart + edgeSize - pointerPosition.y) / edgeSize)
@@ -1087,6 +1080,7 @@ fun SymbolDrawerManagerScreen(
                                                     break
                                                 }
                                                 change.consume()
+                                                dragTranslationYPx += change.position.y - change.previousPosition.y
                                                 pointerPosition = change.position
                                                 dragPointerPosition = pointerPosition
                                                 updateReorderTarget()
