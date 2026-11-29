@@ -1,0 +1,128 @@
+package com.zerostudio.idea.widget.editor.symbolinput.v2.manager
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.fetchSemanticsNode
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.zerostudio.idea.widget.editor.symbolinput.v2.data.ObservableSymbolGroupRepository
+import com.zerostudio.idea.widget.editor.symbolinput.v2.manager.SymbolDrawerManagerScreen
+import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolAction
+import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolEntry
+import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolGroup
+import java.util.concurrent.CopyOnWriteArrayList
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Instrumented regression coverage for the symbol manager's real pointer-input path.
+ *
+ * Run on an emulator/device with:
+ * ./gradlew :zero-symbol-input-view-v2-compose:connectedDebugAndroidTest
+ *
+ * Visual-only assertions (DragPreview alignment, clipping and touch interception) are
+ * covered by docs/MANUAL_TESTING_SYMBOL_MANAGER.md and must also be recorded on device.
+ */
+@RunWith(AndroidJUnit4::class)
+class SymbolManagerManualGestureTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun sampleGroup(): SymbolGroup = SymbolGroup(
+        id = "manual-test-group",
+        title = "Manual test",
+        symbols = (1L..12L).map { id ->
+            SymbolEntry(
+                id = id,
+                label = if (id == 1L) "FIRST_LONG_TITLE_FOR_PREVIEW_VISIBILITY_CHECK" else "Symbol $id",
+                shortAction = SymbolAction.InsertText("symbol-$id")
+            )
+        }
+    )
+
+    @Test
+    fun managerExposesStableGridItemAndPreviewTestTargets() {
+        val repository = ManualTestRepository(listOf(sampleGroup()))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        compose.onNodeWithTag("symbol-manager-grid-manual-test-group").assertExists()
+        (1L..12L).forEach { id ->
+            compose.onNodeWithTag("symbol-manager-item-$id").assertExists()
+        }
+    }
+
+    @Test
+    fun longPressDragReordersFromTheActualFirstVisibleItemWithoutChangingItsIdentity() {
+        val original = sampleGroup()
+        val repository = ManualTestRepository(listOf(original))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val firstItem = compose.onNodeWithTag("symbol-manager-item-1")
+            .fetchSemanticsNode().boundsInRoot
+        val thirdItem = compose.onNodeWithTag("symbol-manager-item-3")
+            .fetchSemanticsNode().boundsInRoot
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+
+        // The reorder handle occupies the trailing 48dp of each grid item.
+        val start = Offset(
+            x = firstItem.right - gridBounds.left - 12f * compose.density,
+            y = firstItem.center.y - gridBounds.top
+        )
+        val target = Offset(
+            x = thirdItem.center.x - gridBounds.left,
+            y = thirdItem.center.y - gridBounds.top
+        )
+
+        grid.performTouchInput {
+            down(start)
+            advanceEventTime(700)
+            moveTo(target)
+            advanceEventTime(180)
+            up()
+        }
+        compose.waitForIdle()
+
+        val finalIds = repository.loadGroups().single().symbols.map { it.id }
+        assertNotEquals(
+            "The long-press drag must have applied a reorder to the target item",
+            original.symbols.map { it.id },
+            finalIds
+        )
+        assertEquals("No symbol may be lost during reorder", 12, finalIds.distinct().size)
+        assertEquals("The original first item must still exist", 1L, finalIds.firstOrNull { it == 1L })
+    }
+
+    private class ManualTestRepository(
+        initial: List<SymbolGroup>
+    ) : ObservableSymbolGroupRepository {
+        @Volatile
+        private var snapshot = initial
+        private val listeners = CopyOnWriteArrayList<() -> Unit>()
+
+        override fun loadGroups(): List<SymbolGroup> = snapshot
+
+        override fun saveGroups(groups: List<SymbolGroup>) {
+            snapshot = groups
+            listeners.forEach { it() }
+        }
+
+        override fun observeGroups(listener: () -> Unit): AutoCloseable {
+            listeners += listener
+            return AutoCloseable { listeners -= listener }
+        }
+    }
+}
