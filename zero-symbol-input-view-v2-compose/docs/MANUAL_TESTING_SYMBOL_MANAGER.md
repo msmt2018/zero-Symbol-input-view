@@ -160,6 +160,7 @@ DR-101 至 DR-110、DR-202 至 DR-210 必须在真机或触摸模拟器录屏。
 ## 7. 官方文档核对
 
 - [Understand gestures — Jetpack Compose](https://developer.android.com/develop/ui/compose/touch-input/pointer-input/understand-gestures)：自定义长按拖动、pointer event dispatch/hit-testing、事件消费与 `performTouchInput` 测试。
+- [Drag composables — Jetpack Compose](https://developer.android.com/develop/ui/compose/touch-input/pointer-input/drag-composables)：官方区分 Material 标准拖动组件、`draggable`、`draggable2D` 与自定义 pointer input；符号网格重排属于自定义 item-to-item reorder，并非 Material3 提供的现成 reorderable grid。
 - [Lazy lists and grids — Jetpack Compose](https://developer.android.com/develop/ui/compose/lists)：使用 Lazy 布局、观察可见项与滚动状态、控制滚动位置。
 - [LazyGridState API](https://developer.android.com/reference/kotlin/androidx/compose/foundation/lazy/grid/LazyGridState)：`layoutInfo`、可见 item 与滚动状态。官方特别提示 `layoutInfo` 每次滚动/重新测量都会更新，不应不加控制地在 composition 中直接读取并引发重组循环。
 - [LazyGridLayoutInfo API](https://developer.android.com/reference/kotlin/androidx/compose/foundation/lazy/grid/LazyGridLayoutInfo)：`visibleItemsInfo`、`viewportStartOffset`、`viewportEndOffset` 和 viewport 尺寸。
