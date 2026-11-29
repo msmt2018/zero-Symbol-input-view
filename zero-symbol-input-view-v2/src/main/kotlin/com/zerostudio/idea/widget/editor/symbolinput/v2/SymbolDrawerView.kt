@@ -958,7 +958,7 @@ class SymbolDrawerView @JvmOverloads constructor(
         val intercepted = interactionController.onInterceptTouchEvent(event) { x, y ->
             canScrollableDescendantScrollVertically(-1, x, y)
         }
-        if (interactionController.isHorizontalGestureLocked && !wasHorizontalGestureLocked) {
+        if (interactionController.isHorizontalGestureLocked) {
             // A vertical grid inside a ViewPager2 page may have propagated
             // requestDisallowInterceptTouchEvent(true) to ViewPager2's internal
             // RecyclerView before the horizontal axis was known. Clear that
@@ -1019,6 +1019,15 @@ class SymbolDrawerView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Keep the controller's DOWN baseline even when this ViewGroup becomes
+        // the touch target without a child. Replaying DOWN is idempotent when
+        // onInterceptTouchEvent already observed it, and prevents a self-targeted
+        // gesture from starting with an uninitialized axis/velocity baseline.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            interactionController.onInterceptTouchEvent(event) { x, y ->
+                canScrollableDescendantScrollVertically(-1, x, y)
+            }
+        }
         // When the initial DOWN lands in the drawer's empty/collapsed area,
         // ViewGroup has no child touch target and therefore routes subsequent
         // MOVE events straight to onTouchEvent without another interception
