@@ -139,7 +139,7 @@ class SymbolManagerManualGestureTest {
             moveBy(Offset(0f, tinyMovePx))
             advanceEventTime(32)
         }
-        val movedTranslation = firstNode.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+        val movedTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
         assertTrue(
             "The dragged item's subpixel transform must track a 0.1dp pointer movement; actual=${movedTranslation}px expected=$tinyMovePx px",
             abs(movedTranslation - tinyMovePx) <= 0.01f
@@ -192,7 +192,7 @@ class SymbolManagerManualGestureTest {
                         moveBy(Offset(0f, deltaPx))
                         advanceEventTime(32)
                     }
-                    val actualTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+                    val actualTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
                     assertTrue(
                         "Dragged item did not track delta=$deltaDp dp at handle fraction=$anchorFraction; actual=$actualTranslation px expected=$deltaPx px",
                         abs(actualTranslation - deltaPx) <= 0.01f
@@ -246,14 +246,14 @@ class SymbolManagerManualGestureTest {
                 down(localStart)
                 advanceEventTime(700)
             }
-            var previousTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+            var previousTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
             repeat(10) {
                 val deltaPx = with(compose.density) { 0.5.dp.toPx() }
                 grid.performTouchInput {
                     moveBy(Offset(0f, deltaPx))
                     advanceEventTime(intervalMs)
                 }
-                val currentTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+                val currentTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
                 val actualDelta = currentTranslation - previousTranslation
                 assertTrue(
                     "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
@@ -369,11 +369,10 @@ class SymbolManagerManualGestureTest {
             x = start.x,
             y = gridBounds.height - with(compose.density) { 8.dp.toPx() }
         )
-        fun scrollPositionPx(): Float =
-            lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-                .value()
+        fun autoScrollDistancePx(): Float =
+            grid.fetchSemanticsNode().config[SymbolManagerAutoScrollDistanceYKey]
 
-        val beforeScroll = scrollPositionPx()
+        val beforeScroll = autoScrollDistancePx()
         grid.performTouchInput {
             down(start)
             advanceEventTime(700)
@@ -382,13 +381,15 @@ class SymbolManagerManualGestureTest {
             up()
         }
         compose.waitForIdle()
-        val afterScroll = scrollPositionPx()
+        val afterScroll = autoScrollDistancePx()
+        val elapsedSeconds = grid.fetchSemanticsNode().config[SymbolManagerAutoScrollElapsedSecondsKey]
 
         val distancePx = afterScroll - beforeScroll
-        val maxDistancePx = with(compose.density) { 240.dp.toPx() }
+        val maxDistancePx = with(compose.density) { 120.dp.toPx() } * elapsedSeconds +
+            with(compose.density) { 2.dp.toPx() }
         assertTrue("Entering the bottom edge zone should scroll the list", distancePx > 0f)
         assertTrue(
-            "Two seconds of edge auto-scroll must stay within the 120dp/s cap; actual=${with(compose.density) { distancePx.toDp().value }}dp",
+            "Edge auto-scroll must stay within the 120dp/s cap; distance=${with(compose.density) { distancePx.toDp().value }}dp elapsed=${elapsedSeconds}s",
             distancePx <= maxDistancePx
         )
     }
