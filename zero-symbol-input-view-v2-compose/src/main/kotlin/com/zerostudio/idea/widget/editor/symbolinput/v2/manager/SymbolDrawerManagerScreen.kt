@@ -573,8 +573,8 @@ fun SymbolDrawerManagerScreen(
         }
 
         // Explicit preview mode remains part of the manager's normal layout.
-        // The transient reorder preview is rendered separately below in a Popup
-        // so its appearance cannot move the list beneath the active pointer.
+        // The transient reorder preview is drawn inside the grid viewport as a
+        // non-interactive overlay, so it cannot intercept the active pointer.
         if (previewModeActive) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
