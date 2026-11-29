@@ -150,6 +150,134 @@ class SymbolManagerManualGestureTest {
     }
 
     @Test
+    fun firstItemAnchorAndTrackingAreStableForEveryPointFromZeroToFiveDp() {
+        val repository = ManualTestRepository(listOf(sampleGroup()))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val item = compose.onNodeWithTag("symbol-manager-item-1")
+        val density = compose.density
+        val tolerancePx = with(density) { 0.1.dp.toPx() }
+        // Exercise three independent touch positions in the 48dp drag handle.
+        val anchorFractions = listOf(0.1f, 0.5f, 0.9f)
+        for (anchorFraction in anchorFractions) {
+            for (step in 0..50) {
+                val before = item.fetchSemanticsNode().boundsInRoot
+                val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+                val handleWidthPx = with(density) { 48.dp.toPx() }
+                val localStart = Offset(
+                    x = before.right - gridBounds.left - handleWidthPx * 0.5f,
+                    y = before.top - gridBounds.top + before.height * anchorFraction
+                )
+                val deltaDp = step / 10f
+                val deltaPx = with(density) { deltaDp.dp.toPx() }
+
+                grid.performTouchInput {
+                    down(localStart)
+                    advanceEventTime(700)
+                }
+                val afterLongPress = item.fetchSemanticsNode().boundsInRoot
+                assertTrue(
+                    "Long-press anchor jumped at handle fraction=$anchorFraction, delta=$deltaDp dp; dx=${afterLongPress.left - before.left}px dy=${afterLongPress.top - before.top}px",
+                    abs(afterLongPress.left - before.left) <= tolerancePx &&
+                        abs(afterLongPress.top - before.top) <= tolerancePx
+                )
+
+                if (step > 0) {
+                    grid.performTouchInput {
+                        moveBy(Offset(0f, deltaPx))
+                        advanceEventTime(32)
+                    }
+                    val afterMove = item.fetchSemanticsNode().boundsInRoot
+                    assertTrue(
+                        "Dragged item did not track delta=$deltaDp dp at handle fraction=$anchorFraction; actual=${afterMove.top - afterLongPress.top}px expected=$deltaPx px",
+                        abs((afterMove.top - afterLongPress.top) - deltaPx) <= tolerancePx
+                    )
+                }
+                grid.performTouchInput { up() }
+                compose.waitForIdle()
+            }
+        }
+    }
+
+    @Test
+    fun verySlowToVeryFastSmallDragsNeverProduceDisproportionateItemOrListMovement() {
+        val repository = ManualTestRepository(listOf(sampleGroup()))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val lazyGrid = compose.onNodeWithTag("symbol-manager-lazy-grid-manual-test-group")
+        val item = compose.onNodeWithTag("symbol-manager-item-5")
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+        val initialBounds = item.fetchSemanticsNode().boundsInRoot
+        val start = Offset(
+            x = initialBounds.right - gridBounds.left - with(compose.density) { 24.dp.toPx() },
+            y = initialBounds.center.y - gridBounds.top
+        )
+        val speeds = listOf(
+            "extremely-slow" to 1_000L,
+            "very-slow" to 500L,
+            "slow" to 100L,
+            "medium" to 50L,
+            "fast" to 10L,
+            "very-fast" to 2L
+        )
+        val tolerancePx = with(compose.density) { 0.2.dp.toPx() }
+
+        for ((speedName, intervalMs) in speeds) {
+            val before = item.fetchSemanticsNode().boundsInRoot
+            val gridBefore = grid.fetchSemanticsNode().boundsInRoot
+            val localStart = Offset(
+                x = before.right - gridBefore.left - with(compose.density) { 24.dp.toPx() },
+                y = before.center.y - gridBefore.top
+            )
+            val scrollBefore = lazyGrid.fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+                ?.value?.invoke()
+                ?: error("LazyGrid vertical scroll semantics are unavailable")
+
+            grid.performTouchInput {
+                down(localStart)
+                advanceEventTime(700)
+            }
+            var previousTop = item.fetchSemanticsNode().boundsInRoot.top
+            repeat(10) {
+                val deltaPx = with(compose.density) { 0.5.dp.toPx() }
+                grid.performTouchInput {
+                    moveBy(Offset(0f, deltaPx))
+                    advanceEventTime(intervalMs)
+                }
+                val currentTop = item.fetchSemanticsNode().boundsInRoot.top
+                val actualDelta = currentTop - previousTop
+                assertTrue(
+                    "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
+                    abs(actualDelta - deltaPx) <= tolerancePx
+                )
+                previousTop = currentTop
+            }
+
+            val scrollAfter = lazyGrid.fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+                ?.value?.invoke()
+                ?: error("LazyGrid vertical scroll semantics are unavailable")
+            grid.performTouchInput { up() }
+            compose.waitForIdle()
+            assertTrue(
+                "$speedName drag away from viewport edges unexpectedly scrolled the list by ${scrollAfter - scrollBefore}",
+                abs(scrollAfter - scrollBefore) <= tolerancePx
+            )
+        }
+    }
+
+    @Test
     fun tinyDownwardMovementOfFirstItemDoesNotReorderTheList() {
         val original = sampleGroup()
         val repository = ManualTestRepository(listOf(original))
