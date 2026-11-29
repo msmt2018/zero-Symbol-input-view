@@ -1031,7 +1031,7 @@ fun SymbolDrawerManagerScreen(
                                                     change.consume()
                                                     if (event.type == PointerEventType.Release) {
                                                         pointerPosition = change.position
-                                                              updateReorderTarget()
+                                                        updateReorderTarget()
                                                         releasedNormally = true
                                                     }
                                                     break
