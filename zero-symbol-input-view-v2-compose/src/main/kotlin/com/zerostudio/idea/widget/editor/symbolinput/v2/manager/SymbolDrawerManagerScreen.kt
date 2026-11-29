@@ -107,6 +107,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -149,6 +151,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
+
+internal val SymbolManagerDragTranslationYKey = SemanticsPropertyKey<Float>("SymbolManagerDragTranslationY")
 
 /**
  * Compose-native symbol data manager. Persistence and JSON codecs remain in
@@ -1102,6 +1106,14 @@ fun SymbolDrawerManagerScreen(
                                     modifier = (if (draggingSymbolId == null) Modifier.animateItem() else Modifier)
                                         .testTag("symbol-manager-item-${symbol.id}")
                                         .zIndex(if (isDraggedItem) 1f else 0f)
+                                        .semantics {
+                                            if (isDraggedItem && draggedItemLayoutOffset != null) {
+                                                this[SymbolManagerDragTranslationYKey] =
+                                                    dragPointerPosition.y -
+                                                        draggedItemLayoutOffset.y -
+                                                        dragTouchOffset.y
+                                            }
+                                        }
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
