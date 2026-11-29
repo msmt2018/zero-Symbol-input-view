@@ -101,6 +101,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -138,6 +139,7 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.rememberSymbolDrawerStat
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.rememberJsonDocumentPicker
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
@@ -626,23 +628,25 @@ fun SymbolDrawerManagerScreen(
                 ),
                 properties = PopupProperties(focusable = false)
             ) {
+                val draggedSymbol = dragWorkingOrder?.firstOrNull { it.id == draggingSymbolId }
                 Card(Modifier.width(280.dp)) {
                     Column(
-                        Modifier.padding(8.dp),
+                        Modifier.padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             context.getString(R.string.compose_manager_preview),
                             style = MaterialTheme.typography.titleSmall
                         )
-                        Box(Modifier.fillMaxWidth().height(144.dp)) {
-                            SymbolDrawer(
-                                groups = embeddedPreviewGroups,
-                                modifier = Modifier.fillMaxSize(),
-                                state = previewDrawerState,
-                                settings = SymbolDrawerSettings(showFullSymbolLabels = true),
-                                onSymbolClick = {},
-                                onSymbolLongClick = null
+                        Text(
+                            text = draggedSymbol?.label.orEmpty(),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        draggedSymbol?.let { symbol ->
+                            Text(
+                                text = symbolActionSummary(symbol, legacyActionLabels),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -810,7 +814,8 @@ fun SymbolDrawerManagerScreen(
         }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val density = LocalDensity.current
-                val dragHandleCenterInsetPx = with(density) { 20.dp.toPx() }
+                val dragHandleWidthPx = with(density) { 40.dp.toPx() }
+                val dragHandleHeightPx = with(density) { 56.dp.toPx() }
                 val widthDp = maxWidth.value.takeIf { it.isFinite() } ?: 600f
                 val heightDp = maxHeight.value.takeIf { it.isFinite() } ?: 800f
                 val windowInfo = remember(widthDp, heightDp, density.density) {
@@ -930,14 +935,12 @@ fun SymbolDrawerManagerScreen(
                                     label = "symbol-reorder-scale"
                                 )
                                 Card(
-                                    modifier = Modifier
-                                        .animateItem()
+                                    modifier = (if (draggingSymbolId == null) Modifier.animateItem() else Modifier)
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
                                             shadowElevation = if (dragScale > 1f) 10.dp.toPx() else 0f
                                         }
-
                                 ) {
                                     Box {
                                     Row(
@@ -998,83 +1001,121 @@ fun SymbolDrawerManagerScreen(
                                                     if (searchQuery.isNotBlank() ||
                                                         activeFilter != SymbolManagerFilter.ALL || batchMode
                                                     ) return@pointerInput
-                                                    var pointerX = 0f
-                                                    var pointerY = 0f
-                                                    var edgeScrollJob: Job? = null
-                                                    detectDragGesturesAfterLongPress(
-                                                        onDragStart = {
-                                                            symbolListState.layoutInfo.visibleItemsInfo
-                                                                .firstOrNull { it.key == symbol.id }?.let { info ->
-                                                                    pointerX = info.offset.x + info.size.width - dragHandleCenterInsetPx
-                                                                    pointerY = info.offset.y + info.size.height / 2f
-                                                                    dragWorkingGroupId = group.id
-                                                                    dragWorkingOrder = group.symbols.toList()
-                                                                    draggingSymbolId = symbol.id
-                                                                    edgeScrollJob?.cancel()
-                                                                    edgeScrollJob = compositionScope.launch {
-                                                                        val edgeSize = with(density) { 64.dp.toPx() }
-                                                                        while (draggingSymbolId == symbol.id) {
-                                                                            val viewportEnd = symbolListState.layoutInfo.viewportEndOffset.toFloat()
-                                                                            val distance = when {
-                                                                                pointerY < edgeSize -> -((edgeSize - pointerY) / edgeSize).coerceIn(0f, 1f) * 28f
-                                                                                pointerY > viewportEnd - edgeSize ->
-                                                                                    ((pointerY - (viewportEnd - edgeSize)) / edgeSize).coerceIn(0f, 1f) * 28f
-                                                                                else -> 0f
+
+                                                    coroutineScope {
+                                                        var pointerPosition = Offset.Zero
+                                                        var edgeScrollJob: Job? = null
+
+                                                        fun updateReorderTarget() {
+                                                            val working = dragWorkingOrder ?: return
+                                                            val layout = symbolListState.layoutInfo
+                                                            val target = layout.visibleItemsInfo.firstOrNull { info ->
+                                                                if (info.key == symbol.id) return@firstOrNull false
+                                                                val left = info.offset.x.toFloat()
+                                                                val top = info.offset.y.toFloat()
+                                                                pointerPosition.x >= left &&
+                                                                    pointerPosition.x <= left + info.size.width &&
+                                                                    pointerPosition.y >= top &&
+                                                                    pointerPosition.y <= top + info.size.height
+                                                            } ?: return
+
+                                                            val from = working.indexOfFirst { it.id == symbol.id }
+                                                            val targetIndex = target.index
+                                                            if (from < 0 || targetIndex !in working.indices) return
+
+                                                            val centerX = target.offset.x + target.size.width / 2f
+                                                            val centerY = target.offset.y + target.size.height / 2f
+                                                            val insertAfter = pointerPosition.y > centerY ||
+                                                                (kotlin.math.abs(pointerPosition.y - centerY) < target.size.height * 0.15f &&
+                                                                    pointerPosition.x > centerX)
+                                                            val to = SymbolDrawerDragPolicy.resolveReorderIndex(
+                                                                itemCount = working.size,
+                                                                draggedIndex = from,
+                                                                targetIndex = targetIndex,
+                                                                insertAfterTarget = insertAfter
+                                                            ) ?: return
+                                                            if (from != to) {
+                                                                dragWorkingOrder = working.toMutableList().apply {
+                                                                    add(to, removeAt(from))
+                                                                }
+                                                            }
+                                                        }
+
+                                                        detectDragGesturesAfterLongPress(
+                                                            onDragStart = { start ->
+                                                                val info = symbolListState.layoutInfo.visibleItemsInfo
+                                                                    .firstOrNull { it.key == symbol.id }
+                                                                    ?: return@detectDragGesturesAfterLongPress
+                                                                pointerPosition = Offset(
+                                                                    x = info.offset.x + info.size.width - dragHandleWidthPx + start.x,
+                                                                    y = info.offset.y +
+                                                                        (info.size.height - dragHandleHeightPx).coerceAtLeast(0) / 2f +
+                                                                        start.y
+                                                                )
+                                                                dragWorkingGroupId = group.id
+                                                                dragWorkingOrder = group.symbols.toList()
+                                                                draggingSymbolId = symbol.id
+
+                                                                edgeScrollJob?.cancel()
+                                                                edgeScrollJob = launch {
+                                                                    val edgeSize = with(density) { 64.dp.toPx() }
+                                                                    while (draggingSymbolId == symbol.id) {
+                                                                        val layout = symbolListState.layoutInfo
+                                                                        val viewportStart = layout.viewportStartOffset.toFloat()
+                                                                        val viewportEnd = layout.viewportEndOffset.toFloat()
+                                                                        val distance = when {
+                                                                            pointerPosition.y < viewportStart + edgeSize ->
+                                                                                -((viewportStart + edgeSize - pointerPosition.y) / edgeSize)
+                                                                                    .coerceIn(0f, 1f) * 32f
+                                                                            pointerPosition.y > viewportEnd - edgeSize ->
+                                                                                ((pointerPosition.y - (viewportEnd - edgeSize)) / edgeSize)
+                                                                                    .coerceIn(0f, 1f) * 32f
+                                                                            else -> 0f
+                                                                        }
+                                                                        if (distance != 0f) {
+                                                                            val consumed = symbolListState.scrollBy(distance)
+                                                                            if (consumed != 0f) {
+                                                                                // Re-evaluate the item under the stationary finger
+                                                                                // after each auto-scroll/layout pass.
+                                                                                delay(16)
+                                                                                updateReorderTarget()
+                                                                            } else {
+                                                                                delay(32)
                                                                             }
-                                                                            if (distance != 0f) symbolListState.scrollBy(distance)
+                                                                        } else {
                                                                             delay(16)
                                                                         }
                                                                     }
                                                                 }
-                                                        },
-                                                        onDrag = { change, dragAmount ->
-                                                            change.consume()
-                                                            pointerX += dragAmount.x
-                                                            pointerY += dragAmount.y
-                                                            val targetId = symbolListState.layoutInfo.visibleItemsInfo
-                                                                // Exclude the dragged row itself. Its animated/reordered
-                                                                // position can otherwise become the nearest target and
-                                                                // cause the first row to oscillate between stale indices.
-                                                                .asSequence()
-                                                                .filter { it.key != symbol.id }
-                                                                .minByOrNull { info ->
-                                                                    val dx = info.offset.x + info.size.width / 2f - pointerX
-                                                                    val dy = info.offset.y + info.size.height / 2f - pointerY
-                                                                    dx * dx + dy * dy
+                                                            },
+                                                            onDrag = { change, dragAmount ->
+                                                                change.consume()
+                                                                pointerPosition += dragAmount
+                                                                updateReorderTarget()
+                                                            },
+                                                            onDragEnd = {
+                                                                edgeScrollJob?.cancel()
+                                                                edgeScrollJob = null
+                                                                val reordered = dragWorkingOrder
+                                                                dragWorkingOrder = null
+                                                                dragWorkingGroupId = null
+                                                                draggingSymbolId = null
+                                                                if (reordered != null &&
+                                                                    reordered.map { it.id } != group.symbols.map { it.id }
+                                                                ) runUndoable(context.getString(R.string.compose_ui_symbols_reordered)) {
+                                                                    manager.reorderSymbols(group.id, reordered.map { it.id })
                                                                 }
-                                                                ?.key as? Long
-                                                            val working = dragWorkingOrder
-                                                            if (targetId != null && working != null) {
-                                                                val from = working.indexOfFirst { it.id == symbol.id }
-                                                                val to = working.indexOfFirst { it.id == targetId }
-                                                                if (from >= 0 && to >= 0 && from != to) {
-                                                                    dragWorkingOrder = working.toMutableList().apply {
-                                                                        add(to, removeAt(from))
-                                                                    }
-                                                                }
+                                                            },
+                                                            onDragCancel = {
+                                                                edgeScrollJob?.cancel()
+                                                                edgeScrollJob = null
+                                                                dragWorkingOrder = null
+                                                                dragWorkingGroupId = null
+                                                                draggingSymbolId = null
                                                             }
-                                                        },
-                                                        onDragEnd = {
-                                                            edgeScrollJob?.cancel()
-                                                            edgeScrollJob = null
-                                                            val reordered = dragWorkingOrder
-                                                            dragWorkingOrder = null
-                                                            dragWorkingGroupId = null
-                                                            draggingSymbolId = null
-                                                            if (reordered != null &&
-                                                                reordered.map { it.id } != group.symbols.map { it.id }
-                                                            ) runUndoable(context.getString(R.string.compose_ui_symbols_reordered)) {
-                                                                manager.reorderSymbols(group.id, reordered.map { it.id })
-                                                            }
-                                                        },
-                                                        onDragCancel = {
-                                                            edgeScrollJob?.cancel()
-                                                            edgeScrollJob = null
-                                                            dragWorkingOrder = null
-                                                            dragWorkingGroupId = null
-                                                            draggingSymbolId = null
-                                                        }
-                                                    )
+                                                        )
+                                                        edgeScrollJob?.cancel()
+                                                    }
                                                 },
                                             contentAlignment = androidx.compose.ui.Alignment.Center
                                         ) {
