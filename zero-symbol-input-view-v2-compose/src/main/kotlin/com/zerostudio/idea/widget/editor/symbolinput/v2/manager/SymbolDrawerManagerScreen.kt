@@ -1215,9 +1215,18 @@ fun SymbolDrawerManagerScreen(
                                             // Read the high-frequency pointer state in the
                                             // placement lambda, not during parent composition.
                                             val pointer = dragPointerPosition ?: Offset.Zero
+                                            val previewWidth = with(density) { 280.dp.toPx() }
+                                            val horizontalGap = with(density) { 12.dp.toPx() }
+                                            val verticalGap = with(density) { 72.dp.toPx() }
+                                            val previewY = if (pointer.y > verticalGap) {
+                                                pointer.y - verticalGap
+                                            } else {
+                                                pointer.y + with(density) { 24.dp.toPx() }
+                                            }
                                             androidx.compose.ui.unit.IntOffset(
-                                                x = (pointer.x + with(density) { 12.dp.toPx() }).roundToInt(),
-                                                y = (pointer.y - with(density) { 72.dp.toPx() }).roundToInt()
+                                                x = (pointer.x - previewWidth - horizontalGap)
+                                                    .coerceAtLeast(0f).roundToInt(),
+                                                y = previewY.coerceAtLeast(0f).roundToInt()
                                             )
                                         }
                                         .width(280.dp)
