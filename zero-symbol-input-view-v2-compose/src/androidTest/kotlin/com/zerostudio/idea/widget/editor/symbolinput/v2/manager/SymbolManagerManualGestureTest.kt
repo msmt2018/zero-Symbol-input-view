@@ -4,7 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -86,7 +86,7 @@ class SymbolManagerManualGestureTest {
         }
         // Do not wait for global idleness while a drag is active: the edge-scroll
         // frame loop intentionally remains alive until the pointer is released.
-        compose.onNodeWithTag("symbol-manager-drag-preview").assertDoesNotExist()
+        assertEquals(0, compose.onAllNodesWithTag("symbol-manager-drag-preview").fetchSemanticsNodes().size)
 
         grid.performTouchInput {
             moveBy(Offset(0f, with(compose.density) { 24.dp.toPx() }))
