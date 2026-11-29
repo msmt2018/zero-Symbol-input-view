@@ -184,6 +184,45 @@ class SymbolManagerManualGestureTest {
     }
 
     @Test
+    fun stationaryPointerInViewportCenterDoesNotAutoScrollTheList() {
+        val repository = ManualTestRepository(listOf(sampleGroup()))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val firstBounds = compose.onNodeWithTag("symbol-manager-item-1")
+            .fetchSemanticsNode().boundsInRoot
+        val fifthBounds = compose.onNodeWithTag("symbol-manager-item-5")
+            .fetchSemanticsNode().boundsInRoot
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+        val start = Offset(
+            x = fifthBounds.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
+            y = fifthBounds.center.y - gridBounds.top
+        )
+        val tolerancePx = with(compose.density) { 0.1.dp.toPx() }
+
+        grid.performTouchInput {
+            down(start)
+            advanceEventTime(700)
+            // Keep the pointer stationary well inside the viewport for two seconds.
+            advanceEventTime(2_000)
+        }
+
+        val afterStationaryHold = compose.onNodeWithTag("symbol-manager-item-1")
+            .fetchSemanticsNode().boundsInRoot
+        grid.performTouchInput { up() }
+        compose.waitForIdle()
+
+        assertTrue(
+            "A stationary center-viewport pointer must not trigger edge auto-scroll; first item moved ${afterStationaryHold.top - firstBounds.top}px",
+            abs(afterStationaryHold.top - firstBounds.top) <= tolerancePx
+        )
+    }
+
+    @Test
     fun cancelledFirstItemDragDoesNotCommitPartialOrder() {
         val original = sampleGroup()
         val repository = ManualTestRepository(listOf(original))
