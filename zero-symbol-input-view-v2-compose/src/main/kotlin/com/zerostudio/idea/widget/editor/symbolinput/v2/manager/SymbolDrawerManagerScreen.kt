@@ -1019,7 +1019,7 @@ fun SymbolDrawerManagerScreen(
                                                         // the edge activation zone.
                                                         val easedEdgeFraction =
                                                             edgeFraction * abs(edgeFraction)
-                                                        val maxAutoScrollPxPerSecond = 200.dp.toPx()
+                                                        val maxAutoScrollPxPerSecond = 120.dp.toPx()
                                                         val distance =
                                                             easedEdgeFraction * maxAutoScrollPxPerSecond * frameSeconds
                                                         val consumed = symbolListState.scrollBy(distance)
