@@ -65,6 +65,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -108,8 +109,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.zerostudio.idea.widget.editor.symbolinput.v2.compose.R
 import com.zerostudio.idea.widget.editor.symbolinput.v2.adaptive.AdaptiveContentLayoutResolver
 import com.zerostudio.idea.widget.editor.symbolinput.v2.adaptive.WindowAdaptiveInfo
@@ -144,6 +143,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Compose-native symbol data manager. Persistence and JSON codecs remain in
@@ -614,48 +614,6 @@ fun SymbolDrawerManagerScreen(
             }
         }
 
-        // Live reorder feedback is rendered in a Popup so it is measured in a
-        // separate window layer. It must never become a child of the manager's
-        // scrolling Column: inserting it there changes the list's Y origin while
-        // the pointer is still using the original coordinates.
-        if (draggingSymbolId != null) {
-            Popup(
-                // Keep the preview pinned to the top edge of the manager window,
-                // above the tab row and symbol list. The negative offset reserves
-                // their full hit area instead of laying the preview over it.
-                alignment = androidx.compose.ui.Alignment.TopEnd,
-                offset = androidx.compose.ui.unit.IntOffset(
-                    x = 0,
-                    y = with(LocalDensity.current) { (-72).dp.roundToPx() }
-                ),
-                properties = PopupProperties(focusable = false)
-            ) {
-                val draggedSymbol = dragWorkingOrder?.firstOrNull { it.id == draggingSymbolId }
-                Card(Modifier.width(280.dp)) {
-                    Column(
-                        Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            context.getString(R.string.compose_manager_preview),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = draggedSymbol?.label.orEmpty(),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        draggedSymbol?.let { symbol ->
-                            Text(
-                                text = symbolActionSummary(symbol, legacyActionLabels),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
         val selectedGroupIndex = groups.indexOfFirst { it.id == selectedGroupId }
             .coerceIn(0, (groups.size - 1).coerceAtLeast(0))
 
@@ -925,14 +883,15 @@ fun SymbolDrawerManagerScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                     } else {
-                        LazyVerticalGrid(
-                            state = symbolListState,
-                            columns = GridCells.Fixed(managerCardColumns),
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            itemsIndexed(pageDisplayedSymbols, key = { _, symbol -> symbol.id }) { _, symbol ->
+                        Box(Modifier.fillMaxWidth().weight(1f)) {
+                            LazyVerticalGrid(
+                                state = symbolListState,
+                                columns = GridCells.Fixed(managerCardColumns),
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                itemsIndexed(pageDisplayedSymbols, key = { _, symbol -> symbol.id }) { _, symbol ->
                                 val dragScale by animateFloatAsState(
                                     targetValue = if (draggingSymbolId == symbol.id) 1.045f else 1f,
                                     animationSpec = spring(dampingRatio = 0.62f, stiffness = 520f),
@@ -943,21 +902,8 @@ fun SymbolDrawerManagerScreen(
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
+                                            alpha = if (draggingSymbolId == symbol.id) 0f else 1f
                                             shadowElevation = if (dragScale > 1f) 10.dp.toPx() else 0f
-                                            val pointer = dragPointerPosition
-                                            if (draggingSymbolId == symbol.id && pointer != null) {
-                                                val itemInfo = symbolListState.layoutInfo.visibleItemsInfo
-                                                    .firstOrNull { it.key == symbol.id }
-                                                if (itemInfo != null) {
-                                                    translationX = pointer.x -
-                                                        (itemInfo.offset.x + itemInfo.size.width / 2f)
-                                                    translationY = pointer.y -
-                                                        (itemInfo.offset.y + itemInfo.size.height / 2f)
-                                                }
-                                            } else {
-                                                translationX = 0f
-                                                translationY = 0f
-                                            }
                                         }
                                 ) {
                                     Box {
@@ -1251,6 +1197,40 @@ fun SymbolDrawerManagerScreen(
                                     }
                                 }
                             }
+                            val draggedSymbol = if (dragWorkingGroupId == group.id) {
+                                dragWorkingOrder?.firstOrNull { it.id == draggingSymbolId }
+                            } else null
+                            val pointer = dragPointerPosition
+                            if (draggedSymbol != null && pointer != null) {
+                                Card(
+                                    modifier = Modifier
+                                        .offset {
+                                            androidx.compose.ui.unit.IntOffset(
+                                                x = (pointer.x + with(density) { 12.dp.toPx() }).roundToInt(),
+                                                y = (pointer.y - with(density) { 72.dp.toPx() }).roundToInt()
+                                            )
+                                        }
+                                        .width(280.dp)
+                                ) {
+                                    Column(
+                                        Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            context.getString(R.string.compose_manager_preview),
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            text = draggedSymbol.label,
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                        Text(
+                                            text = symbolActionSummary(draggedSymbol, legacyActionLabels),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
