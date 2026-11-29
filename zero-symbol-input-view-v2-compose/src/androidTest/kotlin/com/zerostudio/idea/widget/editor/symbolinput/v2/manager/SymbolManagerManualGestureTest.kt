@@ -2,10 +2,9 @@ package com.zerostudio.idea.widget.editor.symbolinput.v2.manager
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zerostudio.idea.widget.editor.symbolinput.v2.data.ObservableSymbolGroupRepository
@@ -80,7 +79,7 @@ class SymbolManagerManualGestureTest {
 
         // The reorder handle occupies the trailing 48dp of each grid item.
         val start = Offset(
-            x = firstItem.right - gridBounds.left - 12f * compose.density,
+            x = firstItem.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
             y = firstItem.center.y - gridBounds.top
         )
         val target = Offset(
