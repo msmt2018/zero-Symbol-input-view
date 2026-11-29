@@ -1277,7 +1277,7 @@ fun SymbolDrawerManagerScreen(
                                                     (itemInfo.size.width - previewWidth) / 2f
                                                 val x = centeredX.coerceIn(
                                                     0f,
-                                                    (viewportWidthPx - previewWidth).coerceAtLeast(0f)
+                                                    (viewportWidthPx - previewWidth).coerceAtLeast(0).toFloat()
                                                 )
                                                 val y = (itemInfo.offset.y - previewHeight).coerceAtLeast(0)
                                                 androidx.compose.ui.unit.IntOffset(x.roundToInt(), y)
