@@ -1082,7 +1082,8 @@ fun SymbolDrawerManagerScreen(
                             LazyVerticalGrid(
                                 state = symbolListState,
                                 columns = GridCells.Fixed(managerCardColumns),
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize()
+                                    .testTag("symbol-manager-lazy-grid-${group.id}"),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
