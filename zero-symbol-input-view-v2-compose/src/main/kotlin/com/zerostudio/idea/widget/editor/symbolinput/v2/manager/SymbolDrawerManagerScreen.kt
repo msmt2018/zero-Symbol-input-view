@@ -980,7 +980,7 @@ fun SymbolDrawerManagerScreen(
                                     var releasedNormally = false
                                     try {
                                             val edgeScrollJob = launch {
-                                                val edgeSize = 64.dp.toPx()
+                                                val edgeSize = 56.dp.toPx()
                                                 var previousFrameNanos = 0L
                                                 while (draggingSymbolId == symbolId) {
                                                     val frameNanos = withFrameNanos { it }
@@ -1009,7 +1009,7 @@ fun SymbolDrawerManagerScreen(
                                                         // the edge activation zone.
                                                         val easedEdgeFraction =
                                                             edgeFraction * abs(edgeFraction)
-                                                        val maxAutoScrollPxPerSecond = 360.dp.toPx()
+                                                        val maxAutoScrollPxPerSecond = 200.dp.toPx()
                                                         val distance =
                                                             easedEdgeFraction * maxAutoScrollPxPerSecond * frameSeconds
                                                         val consumed = symbolListState.scrollBy(distance)
