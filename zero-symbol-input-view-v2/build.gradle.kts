@@ -25,8 +25,8 @@ android {
 // and call Context.getColor(), which does not exist before API 23.
 configurations.configureEach {
     resolutionStrategy.force(
-        "androidx.core:core:1.15.0",
-        "androidx.core:core-ktx:1.15.0"
+        "androidx.core:core:1.17.0",
+        "androidx.core:core-ktx:1.17.0"
     )
 }
 
