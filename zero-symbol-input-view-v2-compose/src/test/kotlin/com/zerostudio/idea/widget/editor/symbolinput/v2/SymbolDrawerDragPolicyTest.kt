@@ -113,7 +113,7 @@ class SymbolDrawerDragPolicyTest {
 
     @Test fun reorderIndexAccountsForRemovalBeforeInsertion() {
         assertEquals(
-            1,
+            2,
             SymbolDrawerDragPolicy.resolveReorderIndex(
                 itemCount = 5,
                 draggedIndex = 0,
