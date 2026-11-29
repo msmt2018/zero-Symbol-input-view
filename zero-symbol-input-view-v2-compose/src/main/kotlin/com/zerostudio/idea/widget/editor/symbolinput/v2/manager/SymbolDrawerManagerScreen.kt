@@ -1255,20 +1255,33 @@ fun SymbolDrawerManagerScreen(
                                         .onSizeChanged { dragPreviewSize = it }
                                         .zIndex(10f)
                                         .offset {
-                                            val pointer = dragPointerPosition ?: Offset.Zero
+                                            // Anchor the floating preview to the dragged grid
+                                            // item's live layout position. The gesture/pointer
+                                            // pipeline remains completely independent of this UI.
+                                            val draggedItem = symbolListState.layoutInfo.visibleItemsInfo
+                                                .firstOrNull { it.key == draggingSymbolId }
                                             val previewWidth = dragPreviewSize.width
                                             val previewHeight = dragPreviewSize.height
                                             val viewportWidth = viewportWidthPx
-                                            val gap = 12.dp.roundToPx()
-                                            val x = (pointer.x - previewWidth / 2f)
-                                                .coerceIn(0f, (viewportWidth - previewWidth).coerceAtLeast(0).toFloat())
-                                            // Keep the preview above the finger. At the top edge it
-                                            // pins to y=0 instead of flipping over the dragged item.
-                                            val y = (pointer.y - previewHeight - gap).coerceAtLeast(0f)
-                                            androidx.compose.ui.unit.IntOffset(
-                                                x.roundToInt(),
-                                                y.roundToInt()
-                                            )
+                                            if (draggedItem == null) {
+                                                androidx.compose.ui.unit.IntOffset.Zero
+                                            } else {
+                                                val itemLeft = draggedItem.offset.x.toFloat()
+                                                val itemTop = draggedItem.offset.y.toFloat()
+                                                val centeredX = itemLeft +
+                                                    (draggedItem.size.width - previewWidth) / 2f
+                                                val x = centeredX.coerceIn(
+                                                    0f,
+                                                    (viewportWidth - previewWidth).coerceAtLeast(0).toFloat()
+                                                )
+                                                // The preview's bottom edge touches the dragged
+                                                // item's top edge; clamp at the viewport's top.
+                                                val y = (itemTop - previewHeight).coerceAtLeast(0f)
+                                                androidx.compose.ui.unit.IntOffset(
+                                                    x.roundToInt(),
+                                                    y.roundToInt()
+                                                )
+                                            }
                                         }
                                 )
                             }
