@@ -139,10 +139,10 @@ class SymbolManagerManualGestureTest {
             moveBy(Offset(0f, tinyMovePx))
             advanceEventTime(32)
         }
-        val movedBounds = firstNode.fetchSemanticsNode().boundsInRoot
+        val movedTranslation = firstNode.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
         assertTrue(
-            "The dragged item must track a 0.1dp pointer movement within 0.1dp; actual=${movedBounds.top - anchoredBounds.top}px",
-            abs((movedBounds.top - anchoredBounds.top) - tinyMovePx) <= tolerancePx
+            "The dragged item's subpixel transform must track a 0.1dp pointer movement; actual=${movedTranslation}px expected=$tinyMovePx px",
+            abs(movedTranslation - tinyMovePx) <= 0.01f
         )
 
         grid.performTouchInput { up() }
@@ -192,10 +192,10 @@ class SymbolManagerManualGestureTest {
                         moveBy(Offset(0f, deltaPx))
                         advanceEventTime(32)
                     }
-                    val afterMove = item.fetchSemanticsNode().boundsInRoot
+                    val actualTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
                     assertTrue(
-                        "Dragged item did not track delta=$deltaDp dp at handle fraction=$anchorFraction; actual=${afterMove.top - afterLongPress.top}px expected=$deltaPx px",
-                        abs((afterMove.top - afterLongPress.top) - deltaPx) <= tolerancePx
+                        "Dragged item did not track delta=$deltaDp dp at handle fraction=$anchorFraction; actual=$actualTranslation px expected=$deltaPx px",
+                        abs(actualTranslation - deltaPx) <= 0.01f
                     )
                 }
                 grid.performTouchInput { up() }
@@ -246,26 +246,26 @@ class SymbolManagerManualGestureTest {
                 down(localStart)
                 advanceEventTime(700)
             }
-            var previousTop = item.fetchSemanticsNode().boundsInRoot.top
+            var previousTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
             repeat(10) {
                 val deltaPx = with(compose.density) { 0.5.dp.toPx() }
                 grid.performTouchInput {
                     moveBy(Offset(0f, deltaPx))
                     advanceEventTime(intervalMs)
                 }
-                val currentTop = item.fetchSemanticsNode().boundsInRoot.top
-                val actualDelta = currentTop - previousTop
+                val currentTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+                val actualDelta = currentTranslation - previousTranslation
                 assertTrue(
                     "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
-                    abs(actualDelta - deltaPx) <= tolerancePx
+                    abs(actualDelta - deltaPx) <= 0.01f
                 )
-                previousTop = currentTop
+                previousTranslation = currentTranslation
             }
 
-            val scrollAfter = lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-                .value()
             grid.performTouchInput { up() }
             compose.waitForIdle()
+            val scrollAfter = lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+                .value()
             assertTrue(
                 "$speedName drag away from viewport edges unexpectedly scrolled the list by ${scrollAfter - scrollBefore}",
                 abs(scrollAfter - scrollBefore) <= tolerancePx
@@ -379,13 +379,13 @@ class SymbolManagerManualGestureTest {
             advanceEventTime(700)
             moveTo(edgePoint)
             advanceEventTime(2_000)
+            up()
         }
-        val afterScroll = scrollPositionPx()
-        grid.performTouchInput { cancel() }
         compose.waitForIdle()
+        val afterScroll = scrollPositionPx()
 
         val distancePx = afterScroll - beforeScroll
-        val maxDistancePx = with(compose.density) { 250.dp.toPx() }
+        val maxDistancePx = with(compose.density) { 240.dp.toPx() }
         assertTrue("Entering the bottom edge zone should scroll the list", distancePx > 0f)
         assertTrue(
             "Two seconds of edge auto-scroll must stay within the 120dp/s cap; actual=${with(compose.density) { distancePx.toDp().value }}dp",
