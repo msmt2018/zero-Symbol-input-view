@@ -105,7 +105,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -113,9 +112,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.widget.editor.symbolinput.v2.compose.R
@@ -150,7 +146,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Compose-native symbol data manager. Persistence and JSON codecs remain in
@@ -209,8 +204,6 @@ fun SymbolDrawerManagerScreen(
     var favoritesDialog by remember { mutableStateOf(false) }
     var recentDialog by remember { mutableStateOf(false) }
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
-    var dragPointerPosition by remember { mutableStateOf<Offset?>(null) }
-    var dragPreviewSize by remember { mutableStateOf(IntSize.Zero) }
     var batchMode by remember { mutableStateOf(false) }
     var undoLabel by remember { mutableStateOf<String?>(null) }
     var operationMessage by remember { mutableStateOf<String?>(null) }
@@ -649,9 +642,7 @@ fun SymbolDrawerManagerScreen(
         val selectedGroupIndex = groups.indexOfFirst { it.id == selectedGroupId }
             .coerceIn(0, (groups.size - 1).coerceAtLeast(0))
 
-        // Both the floating drag preview and the explicit "more > preview"
-        // drawer share this state. Keep their visible page bound to the manager
-        // tabs, not to the preview drawer's previous internal page.
+        // Keep the explicit preview drawer page bound to the manager tabs.
         LaunchedEffect(selectedGroupId, groups) {
             previewDrawerState.selectPage(selectedGroupIndex)
         }
@@ -678,7 +669,6 @@ fun SymbolDrawerManagerScreen(
                 dragWorkingOrder = null
                 dragWorkingGroupId = null
                 draggingSymbolId = null
-                dragPointerPosition = null
             }
         }
 
@@ -952,7 +942,6 @@ fun SymbolDrawerManagerScreen(
                                     // Seed from the exact list currently supplied to LazyGrid.
                                     dragWorkingOrder = pageVisibleSymbols.toList()
                                     draggingSymbolId = symbolId
-                                    dragPointerPosition = pointerPosition
 
                                     fun updateReorderTarget() {
                                         val working = dragWorkingOrder ?: return
@@ -1033,8 +1022,7 @@ fun SymbolDrawerManagerScreen(
                                                     change.consume()
                                                     if (event.type == PointerEventType.Release) {
                                                         pointerPosition = change.position
-                                                        dragPointerPosition = pointerPosition
-                                                        updateReorderTarget()
+                                                               updateReorderTarget()
                                                         releasedNormally = true
                                                     }
                                                     break
@@ -1050,7 +1038,6 @@ fun SymbolDrawerManagerScreen(
                                         dragWorkingOrder = null
                                         dragWorkingGroupId = null
                                         draggingSymbolId = null
-                                        dragPointerPosition = null
                                         if (releasedNormally && reordered != null &&
                                             reordered.map { it.id } != group.symbols.map { it.id }
                                         ) {
@@ -1250,41 +1237,7 @@ fun SymbolDrawerManagerScreen(
                                 }
                             }
                             }
-                            val draggedSymbol = if (dragWorkingGroupId == group.id) {
-                                dragWorkingOrder?.firstOrNull { it.id == draggingSymbolId }
-                            } else null
-                            if (draggedSymbol != null && draggingSymbolId != null) {
-                                DragPreview(
-                                    symbol = draggedSymbol,
-                                    actionSummary = symbolActionSummary(draggedSymbol, legacyActionLabels),
-                                    modifier = Modifier
-                                        .testTag("symbol-manager-drag-preview")
-                                        .onSizeChanged { dragPreviewSize = it }
-                                        .zIndex(10f)
-                                        .offset {
-                                            // LazyGridItemInfo.offset and this overlay share the
-                                            // same viewport coordinate space. Avoid root-coordinate
-                                            // conversion, which could leave the preview at (0, 0)
-                                            // or outside the visible viewport during first layout.
-                                            val itemInfo = symbolListState.layoutInfo.visibleItemsInfo
-                                                .firstOrNull { it.key == draggingSymbolId }
-                                            if (itemInfo == null) {
-                                                androidx.compose.ui.unit.IntOffset.Zero
-                                            } else {
-                                                val previewWidth = dragPreviewSize.width
-                                                val previewHeight = dragPreviewSize.height
-                                                val centeredX = itemInfo.offset.x +
-                                                    (itemInfo.size.width - previewWidth) / 2f
-                                                val x = centeredX.coerceIn(
-                                                    0f,
-                                                    (viewportWidthPx - previewWidth).coerceAtLeast(0).toFloat()
-                                                )
-                                                val y = (itemInfo.offset.y - previewHeight).coerceAtLeast(0)
-                                                androidx.compose.ui.unit.IntOffset(x.roundToInt(), y)
-                                            }
-                                        }
-                                )
-                            }
+                    
                         }
                     }
                 }
@@ -1597,102 +1550,3 @@ fun SymbolDrawerManagerScreen(
 }
 
 
-
-@Composable
-private fun DragPreview(
-    symbol: SymbolEntry,
-    actionSummary: String,
-    modifier: Modifier = Modifier
-) {
-    Card(modifier = modifier.widthIn(max = 320.dp)) {
-        Column(
-            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = symbol.label,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-            )
-            Text(
-                text = actionSummary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun symbolActionSummary(
-    symbol: SymbolEntry,
-    legacyLabels: List<String>
-): String {
-    val shortName = symbolActionDisplayName(symbol.shortAction, symbol.legacyShortActionId, legacyLabels)
-    val longName = symbol.longAction?.let {
-        symbolActionDisplayName(it, symbol.legacyLongActionId, legacyLabels)
-    } ?: LocalContext.current.getString(R.string.symbol_manager_none)
-    return LocalContext.current.getString(R.string.symbol_interaction_tap_long_press, shortName, longName)
-}
-
-@Composable
-private fun symbolActionDisplayName(
-    action: SymbolAction,
-    legacyId: Int?,
-    legacyLabels: List<String>
-): String {
-    if (legacyId != null) {
-        val index = LegacySymbolActionCatalog.values.indexOf(legacyId)
-        legacyLabels.getOrNull(index)?.let { return it }
-    }
-    return when (action) {
-        is SymbolAction.InsertText -> LocalContext.current.getString(R.string.compose_ui_action_insert_text)
-        is SymbolAction.ReplaceSelection -> LocalContext.current.getString(R.string.compose_ui_action_replace_selection)
-        is SymbolAction.SurroundSelection -> LocalContext.current.getString(R.string.compose_ui_action_surround_selection)
-        is SymbolAction.MoveCursor -> LocalContext.current.getString(R.string.compose_ui_action_move_cursor, cursorTargetLabel(action.target))
-        is SymbolAction.Delete -> LocalContext.current.getString(R.string.compose_ui_action_delete, deleteKindLabel(action.kind))
-        is SymbolAction.TransformSelection -> LocalContext.current.getString(R.string.compose_ui_action_transform, selectionTransformLabel(action.transform))
-        is SymbolAction.EditorCommand -> localizedBuiltinSymbolActionOptions(LocalContext.current).firstOrNull { it.commandId == action.commandId }?.label
-            ?: LocalContext.current.getString(R.string.compose_ui_action_editor_command, action.commandId)
-        is SymbolAction.Clipboard -> LocalContext.current.getString(R.string.compose_ui_action_clipboard, clipboardOperationLabel(action.operation))
-        SymbolAction.OpenManager -> LocalContext.current.getString(R.string.compose_ui_action_open_manager)
-        is SymbolAction.Composite -> LocalContext.current.getString(R.string.compose_ui_action_composite, action.actions.size)
-        is SymbolAction.Extension -> LocalContext.current.getString(R.string.compose_ui_action_extension, action.extensionId)
-    }
-}
-
-
-@Composable
-private fun cursorTargetLabel(target: CursorTarget): String = when (target) {
-    CursorTarget.LEFT -> LocalContext.current.getString(R.string.compose_ui_cursor_left)
-    CursorTarget.RIGHT -> LocalContext.current.getString(R.string.compose_ui_cursor_right)
-    CursorTarget.UP -> LocalContext.current.getString(R.string.compose_ui_cursor_up)
-    CursorTarget.DOWN -> LocalContext.current.getString(R.string.compose_ui_cursor_down)
-    CursorTarget.LINE_START -> LocalContext.current.getString(R.string.compose_ui_cursor_line_start)
-    CursorTarget.LINE_END -> LocalContext.current.getString(R.string.compose_ui_cursor_line_end)
-    CursorTarget.DOCUMENT_START -> LocalContext.current.getString(R.string.compose_ui_cursor_document_start)
-    CursorTarget.DOCUMENT_END -> LocalContext.current.getString(R.string.compose_ui_cursor_document_end)
-}
-
-@Composable
-private fun deleteKindLabel(kind: DeleteKind): String = when (kind) {
-    DeleteKind.BACKWARD -> LocalContext.current.getString(R.string.compose_ui_delete_backward)
-    DeleteKind.FORWARD -> LocalContext.current.getString(R.string.compose_ui_delete_forward)
-    DeleteKind.CURRENT_LINE -> LocalContext.current.getString(R.string.compose_ui_delete_current_line)
-    DeleteKind.TO_LINE_START -> LocalContext.current.getString(R.string.compose_ui_delete_to_line_start)
-    DeleteKind.TO_LINE_END -> LocalContext.current.getString(R.string.compose_ui_delete_to_line_end)
-}
-
-@Composable
-private fun selectionTransformLabel(transform: SelectionTransform): String = when (transform) {
-    SelectionTransform.UPPERCASE -> LocalContext.current.getString(R.string.compose_ui_transform_uppercase)
-    SelectionTransform.LOWERCASE -> LocalContext.current.getString(R.string.compose_ui_transform_lowercase)
-    SelectionTransform.TOGGLE_CASE -> LocalContext.current.getString(R.string.compose_ui_transform_toggle_case)
-}
-
-@Composable
-private fun clipboardOperationLabel(operation: ClipboardOperation): String = when (operation) {
-    ClipboardOperation.COPY -> LocalContext.current.getString(R.string.compose_ui_clipboard_copy)
-    ClipboardOperation.CUT -> LocalContext.current.getString(R.string.compose_ui_clipboard_cut)
-    ClipboardOperation.PASTE -> LocalContext.current.getString(R.string.compose_ui_clipboard_paste)
-}
