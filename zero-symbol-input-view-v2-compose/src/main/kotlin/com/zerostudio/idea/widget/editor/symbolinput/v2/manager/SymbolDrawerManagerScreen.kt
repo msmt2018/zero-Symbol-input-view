@@ -580,23 +580,6 @@ fun SymbolDrawerManagerScreen(
             }
         }
 
-        val dragPreviewGroupId = draggingSymbolId?.let { activeId ->
-            groups.firstOrNull { group -> group.symbols.any { it.id == activeId } }?.id
-        }
-        val embeddedPreviewGroups = if (
-            draggingSymbolId != null && dragWorkingOrder != null && dragPreviewGroupId != null
-        ) {
-            groups.map { group ->
-                if (group.id == dragPreviewGroupId) {
-                    group.copy(symbols = dragWorkingOrder.orEmpty())
-                } else {
-                    group
-                }
-            }
-        } else {
-            groups
-        }
-
         // Explicit preview mode remains part of the manager's normal layout.
         // The transient reorder preview is drawn inside the grid viewport as a
         // non-interactive overlay, so it cannot intercept the active pointer.
@@ -628,7 +611,7 @@ fun SymbolDrawerManagerScreen(
                     }
                     Box(Modifier.fillMaxWidth().height(144.dp)) {
                         SymbolDrawer(
-                            groups = embeddedPreviewGroups,
+                            groups = groups,
                             modifier = Modifier.fillMaxSize(),
                             state = previewDrawerState,
                             onSymbolClick = {},
