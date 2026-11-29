@@ -132,6 +132,49 @@ class SymbolManagerManualGestureTest {
     }
 
     @Test
+    fun cancelledFirstItemDragDoesNotCommitPartialOrder() {
+        val original = sampleGroup()
+        val repository = ManualTestRepository(listOf(original))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val firstItem = compose.onNodeWithTag("symbol-manager-item-1")
+            .fetchSemanticsNode().boundsInRoot
+        val thirdItem = compose.onNodeWithTag("symbol-manager-item-3")
+            .fetchSemanticsNode().boundsInRoot
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+        val start = Offset(
+            x = firstItem.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
+            y = firstItem.center.y - gridBounds.top
+        )
+        val target = Offset(
+            x = thirdItem.center.x - gridBounds.left,
+            y = thirdItem.center.y - gridBounds.top
+        )
+
+        grid.performTouchInput {
+            down(start)
+            advanceEventTime(700)
+            moveTo(target)
+            advanceEventTime(120)
+            cancel()
+        }
+        compose.waitForIdle()
+
+        assertEquals(
+            "Pointer cancellation must not persist a partially reordered list",
+            original.symbols.map { it.id },
+            repository.loadGroups().single().symbols.map { it.id }
+        )
+        compose.onNodeWithTag("symbol-manager-item-1").assertExists()
+        compose.onNodeWithTag("symbol-manager-drag-preview").assertDoesNotExist()
+    }
+
+    @Test
     fun longPressDragReordersFromTheActualFirstVisibleItemWithoutChangingItsIdentity() {
         val original = sampleGroup()
         val repository = ManualTestRepository(listOf(original))
