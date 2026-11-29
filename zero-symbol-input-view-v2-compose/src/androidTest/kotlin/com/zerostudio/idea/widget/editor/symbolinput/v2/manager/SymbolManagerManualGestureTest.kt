@@ -15,6 +15,8 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolEntry
 import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolGroup
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import kotlin.math.abs
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -98,6 +100,55 @@ class SymbolManagerManualGestureTest {
     }
 
     @Test
+    fun firstItemDragStaysAtLongPressAnchorWithinPointOneDp() {
+        val repository = ManualTestRepository(listOf(sampleGroup()))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val firstNode = compose.onNodeWithTag("symbol-manager-item-1")
+        val initialBounds = firstNode.fetchSemanticsNode().boundsInRoot
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+        val start = Offset(
+            x = initialBounds.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
+            y = initialBounds.center.y - gridBounds.top
+        )
+        val tolerancePx = with(compose.density) { 0.1.dp.toPx() }
+
+        grid.performTouchInput {
+            down(start)
+            advanceEventTime(700)
+        }
+
+        val anchoredBounds = firstNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "The first item must not jump when long-press drag starts; left delta=${anchoredBounds.left - initialBounds.left}px",
+            abs(anchoredBounds.left - initialBounds.left) <= tolerancePx
+        )
+        assertTrue(
+            "The first item must preserve the exact long-press anchor; top delta=${anchoredBounds.top - initialBounds.top}px",
+            abs(anchoredBounds.top - initialBounds.top) <= tolerancePx
+        )
+
+        val tinyMovePx = with(compose.density) { 0.1.dp.toPx() }
+        grid.performTouchInput {
+            moveBy(Offset(0f, tinyMovePx))
+            advanceEventTime(32)
+        }
+        val movedBounds = firstNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "The dragged item must track a 0.1dp pointer movement within 0.1dp; actual=${movedBounds.top - anchoredBounds.top}px",
+            abs((movedBounds.top - anchoredBounds.top) - tinyMovePx) <= tolerancePx
+        )
+
+        grid.performTouchInput { up() }
+        compose.waitForIdle()
+    }
+
+    @Test
     fun tinyDownwardMovementOfFirstItemDoesNotReorderTheList() {
         val original = sampleGroup()
         val repository = ManualTestRepository(listOf(original))
@@ -119,7 +170,7 @@ class SymbolManagerManualGestureTest {
         grid.performTouchInput {
             down(start)
             advanceEventTime(700)
-            moveBy(Offset(0f, with(compose.density) { 3.dp.toPx() }))
+            moveBy(Offset(0f, with(compose.density) { 0.1.dp.toPx() }))
             advanceEventTime(900)
             up()
         }
