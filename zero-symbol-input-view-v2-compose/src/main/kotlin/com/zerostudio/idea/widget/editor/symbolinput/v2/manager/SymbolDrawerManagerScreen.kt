@@ -688,6 +688,7 @@ fun SymbolDrawerManagerScreen(
                 dragWorkingOrder = null
                 dragWorkingGroupId = null
                 draggingSymbolId = null
+                dragPointerPosition = null
             }
         }
 
@@ -1037,7 +1038,11 @@ fun SymbolDrawerManagerScreen(
                                                             } ?: return
 
                                                             val from = working.indexOfFirst { it.id == symbol.id }
-                                                            val targetIndex = target.index
+                                                            // Resolve the target against the current working order by stable key.
+                                                            // LazyGrid item indices can still describe the previous measure pass
+                                                            // immediately after a reorder state update.
+                                                            val targetId = target.key as? Long ?: return
+                                                            val targetIndex = working.indexOfFirst { it.id == targetId }
                                                             if (from < 0 || targetIndex !in working.indices) return
 
                                                             val centerX = target.offset.x + target.size.width / 2f
