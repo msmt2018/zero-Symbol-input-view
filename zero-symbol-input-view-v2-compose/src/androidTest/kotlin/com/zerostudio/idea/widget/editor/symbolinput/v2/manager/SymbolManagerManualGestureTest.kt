@@ -36,10 +36,10 @@ class SymbolManagerManualGestureTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun sampleGroup(): SymbolGroup = SymbolGroup(
+    private fun sampleGroup(symbolCount: Long = 12L): SymbolGroup = SymbolGroup(
         id = "manual-test-group",
         title = "Manual test",
-        symbols = (1L..12L).map { id ->
+        symbols = (1L..symbolCount).map { id ->
             SymbolEntry(
                 id = id,
                 label = if (id == 1L) "FIRST_LONG_TITLE_FOR_PREVIEW_VISIBILITY_CHECK" else "Symbol $id",
@@ -134,14 +134,16 @@ class SymbolManagerManualGestureTest {
             abs(anchoredBounds.top - initialBounds.top) <= tolerancePx
         )
 
-        val tinyMovePx = with(compose.density) { 0.1.dp.toPx() }
+        // UI motion events are quantized to physical pixels. Verify the smallest
+        // representable movement and inspect the dragged card's actual transform.
+        val tinyMovePx = 1f
         grid.performTouchInput {
             moveBy(Offset(0f, tinyMovePx))
             advanceEventTime(32)
         }
-        val movedTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+        val movedTranslation = firstNode.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
         assertTrue(
-            "The dragged item's subpixel transform must track a 0.1dp pointer movement; actual=${movedTranslation}px expected=$tinyMovePx px",
+            "The dragged item's transform must track a one-physical-pixel pointer movement; actual=${movedTranslation}px expected=$tinyMovePx px",
             abs(movedTranslation - tinyMovePx) <= 0.01f
         )
 
@@ -150,7 +152,7 @@ class SymbolManagerManualGestureTest {
     }
 
     @Test
-    fun firstItemAnchorAndTrackingAreStableForEveryPointFromZeroToFiveDp() {
+    fun firstItemAnchorAndTrackingAreStableAcrossPhysicalPixelOffsets() {
         val repository = ManualTestRepository(listOf(sampleGroup()))
         compose.setContent {
             MaterialTheme {
@@ -161,11 +163,11 @@ class SymbolManagerManualGestureTest {
         val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
         val item = compose.onNodeWithTag("symbol-manager-item-1")
         val density = compose.density
-        val tolerancePx = with(density) { 0.1.dp.toPx() }
+        val tolerancePx = 0.01f
         // Exercise three independent touch positions in the 48dp drag handle.
         val anchorFractions = listOf(0.1f, 0.5f, 0.9f)
         for (anchorFraction in anchorFractions) {
-            for (step in 0..50) {
+            for (step in 0..13) {
                 val before = item.fetchSemanticsNode().boundsInRoot
                 val gridBounds = grid.fetchSemanticsNode().boundsInRoot
                 val handleWidthPx = with(density) { 48.dp.toPx() }
@@ -173,8 +175,7 @@ class SymbolManagerManualGestureTest {
                     x = before.right - gridBounds.left - handleWidthPx * 0.5f,
                     y = before.top - gridBounds.top + before.height * anchorFraction
                 )
-                val deltaDp = step / 10f
-                val deltaPx = with(density) { deltaDp.dp.toPx() }
+                val deltaPx = step.toFloat()
 
                 grid.performTouchInput {
                     down(localStart)
@@ -182,7 +183,7 @@ class SymbolManagerManualGestureTest {
                 }
                 val afterLongPress = item.fetchSemanticsNode().boundsInRoot
                 assertTrue(
-                    "Long-press anchor jumped at handle fraction=$anchorFraction, delta=$deltaDp dp; dx=${afterLongPress.left - before.left}px dy=${afterLongPress.top - before.top}px",
+                    "Long-press anchor jumped at handle fraction=$anchorFraction, delta=$deltaPx physical px; dx=${afterLongPress.left - before.left}px dy=${afterLongPress.top - before.top}px",
                     abs(afterLongPress.left - before.left) <= tolerancePx &&
                         abs(afterLongPress.top - before.top) <= tolerancePx
                 )
@@ -192,9 +193,9 @@ class SymbolManagerManualGestureTest {
                         moveBy(Offset(0f, deltaPx))
                         advanceEventTime(32)
                     }
-                    val actualTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+                    val actualTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
                     assertTrue(
-                        "Dragged item did not track delta=$deltaDp dp at handle fraction=$anchorFraction; actual=$actualTranslation px expected=$deltaPx px",
+                        "Dragged item did not track delta=$deltaPx physical px at handle fraction=$anchorFraction; actual=$actualTranslation px expected=$deltaPx px",
                         abs(actualTranslation - deltaPx) <= 0.01f
                     )
                 }
@@ -246,14 +247,14 @@ class SymbolManagerManualGestureTest {
                 down(localStart)
                 advanceEventTime(700)
             }
-            var previousTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+            var previousTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
             repeat(10) {
-                val deltaPx = with(compose.density) { 0.5.dp.toPx() }
+                val deltaPx = 1f // one representable physical pixel
                 grid.performTouchInput {
                     moveBy(Offset(0f, deltaPx))
                     advanceEventTime(intervalMs)
                 }
-                val currentTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+                val currentTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
                 val actualDelta = currentTranslation - previousTranslation
                 assertTrue(
                     "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
@@ -349,7 +350,8 @@ class SymbolManagerManualGestureTest {
 
     @Test
     fun edgeAutoScrollNeverExceedsOneHundredTwentyDpPerSecond() {
-        val repository = ManualTestRepository(listOf(sampleGroup()))
+        // Ensure content exceeds the viewport; otherwise scrollBy correctly consumes zero.
+        val repository = ManualTestRepository(listOf(sampleGroup(symbolCount = 60L)))
         compose.setContent {
             MaterialTheme {
                 SymbolDrawerManagerScreen(repository = repository)
