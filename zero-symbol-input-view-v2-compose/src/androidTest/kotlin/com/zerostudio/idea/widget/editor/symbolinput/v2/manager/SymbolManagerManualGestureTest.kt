@@ -224,7 +224,7 @@ class SymbolManagerManualGestureTest {
     }
 
     @Test
-    fun edgeAutoScrollNeverExceedsTwoHundredDpPerSecond() {
+    fun edgeAutoScrollNeverExceedsOneHundredTwentyDpPerSecond() {
         val repository = ManualTestRepository(listOf(sampleGroup()))
         compose.setContent {
             MaterialTheme {
@@ -263,10 +263,10 @@ class SymbolManagerManualGestureTest {
         compose.waitForIdle()
 
         val distancePx = afterScroll - beforeScroll
-        val maxDistancePx = with(compose.density) { 410.dp.toPx() }
+        val maxDistancePx = with(compose.density) { 250.dp.toPx() }
         assertTrue("Entering the bottom edge zone should scroll the list", distancePx > 0f)
         assertTrue(
-            "Two seconds of edge auto-scroll must stay within the 200dp/s cap; actual=${with(compose.density) { distancePx.toDp().value }}dp",
+            "Two seconds of edge auto-scroll must stay within the 120dp/s cap; actual=${with(compose.density) { distancePx.toDp().value }}dp",
             distancePx <= maxDistancePx
         )
     }
