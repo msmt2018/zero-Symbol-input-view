@@ -20,6 +20,16 @@ android {
     }
 }
 
+// Keep the View artifact compatible with its declared minSdk (Android 5.0).
+// Newer transitive Activity/Test artifacts can otherwise upgrade Core at runtime
+// and call Context.getColor(), which does not exist before API 23.
+configurations.configureEach {
+    resolutionStrategy.force(
+        "androidx.core:core:1.15.0",
+        "androidx.core:core-ktx:1.15.0"
+    )
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx.v2)
     implementation("androidx.activity:activity-ktx:1.13.0")
