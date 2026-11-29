@@ -75,7 +75,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -112,6 +111,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
@@ -1015,7 +1016,23 @@ fun SymbolDrawerManagerScreen(
                                                 }
                                             }
 
-                                            releasedNormally = drag(longPress.id) { change ->
+                                            // Read the drag stream in the Initial pass so this
+                                            // viewport consumes movement before LazyGrid, pager,
+                                            // buttons, or the preview layer can claim the gesture.
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                val change = event.changes.firstOrNull { it.id == longPress.id }
+                                                    ?: continue
+                                                if (!change.pressed) {
+                                                    change.consume()
+                                                    if (event.type == PointerEventType.Release) {
+                                                        pointerPosition = change.position
+                                                        dragPointerPosition = pointerPosition
+                                                        updateReorderTarget()
+                                                        releasedNormally = true
+                                                    }
+                                                    break
+                                                }
                                                 change.consume()
                                                 pointerPosition = change.position
                                                 dragPointerPosition = pointerPosition
