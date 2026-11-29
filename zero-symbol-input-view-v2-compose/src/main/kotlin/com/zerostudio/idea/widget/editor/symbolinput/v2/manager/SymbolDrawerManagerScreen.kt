@@ -1022,7 +1022,7 @@ fun SymbolDrawerManagerScreen(
 
                                             // Read the drag stream in the Initial pass so this
                                             // viewport consumes movement before LazyGrid, pager,
-                                            // buttons, or the preview layer can claim the gesture.
+                                            // or child controls can claim the gesture.
                                             while (true) {
                                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                                 val change = event.changes.firstOrNull { it.id == longPress.id }
@@ -1031,7 +1031,7 @@ fun SymbolDrawerManagerScreen(
                                                     change.consume()
                                                     if (event.type == PointerEventType.Release) {
                                                         pointerPosition = change.position
-                                                               updateReorderTarget()
+                                                              updateReorderTarget()
                                                         releasedNormally = true
                                                     }
                                                     break
