@@ -954,7 +954,6 @@ class SymbolDrawerView @JvmOverloads constructor(
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-        val wasHorizontalGestureLocked = interactionController.isHorizontalGestureLocked
         val intercepted = interactionController.onInterceptTouchEvent(event) { x, y ->
             canScrollableDescendantScrollVertically(-1, x, y)
         }
