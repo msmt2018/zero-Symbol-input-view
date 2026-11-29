@@ -201,6 +201,7 @@ fun SymbolDrawerManagerScreen(
     var favoritesDialog by remember { mutableStateOf(false) }
     var recentDialog by remember { mutableStateOf(false) }
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
+    var dragPointerPosition by remember { mutableStateOf<Offset?>(null) }
     var batchMode by remember { mutableStateOf(false) }
     var undoLabel by remember { mutableStateOf<String?>(null) }
     var operationMessage by remember { mutableStateOf<String?>(null) }
@@ -940,6 +941,20 @@ fun SymbolDrawerManagerScreen(
                                             scaleX = dragScale
                                             scaleY = dragScale
                                             shadowElevation = if (dragScale > 1f) 10.dp.toPx() else 0f
+                                            val pointer = dragPointerPosition
+                                            if (draggingSymbolId == symbol.id && pointer != null) {
+                                                val itemInfo = symbolListState.layoutInfo.visibleItemsInfo
+                                                    .firstOrNull { it.key == symbol.id }
+                                                if (itemInfo != null) {
+                                                    translationX = pointer.x -
+                                                        (itemInfo.offset.x + itemInfo.size.width / 2f)
+                                                    translationY = pointer.y -
+                                                        (itemInfo.offset.y + itemInfo.size.height / 2f)
+                                                }
+                                            } else {
+                                                translationX = 0f
+                                                translationY = 0f
+                                            }
                                         }
                                 ) {
                                     Box {
@@ -1055,6 +1070,7 @@ fun SymbolDrawerManagerScreen(
                                                                 dragWorkingGroupId = group.id
                                                                 dragWorkingOrder = group.symbols.toList()
                                                                 draggingSymbolId = symbol.id
+                                                                dragPointerPosition = pointerPosition
 
                                                                 edgeScrollJob?.cancel()
                                                                 edgeScrollJob = launch {
@@ -1091,6 +1107,7 @@ fun SymbolDrawerManagerScreen(
                                                             onDrag = { change, dragAmount ->
                                                                 change.consume()
                                                                 pointerPosition += dragAmount
+                                                                dragPointerPosition = pointerPosition
                                                                 updateReorderTarget()
                                                             },
                                                             onDragEnd = {
@@ -1100,6 +1117,7 @@ fun SymbolDrawerManagerScreen(
                                                                 dragWorkingOrder = null
                                                                 dragWorkingGroupId = null
                                                                 draggingSymbolId = null
+                                                                dragPointerPosition = null
                                                                 if (reordered != null &&
                                                                     reordered.map { it.id } != group.symbols.map { it.id }
                                                                 ) runUndoable(context.getString(R.string.compose_ui_symbols_reordered)) {
@@ -1112,6 +1130,7 @@ fun SymbolDrawerManagerScreen(
                                                                 dragWorkingOrder = null
                                                                 dragWorkingGroupId = null
                                                                 draggingSymbolId = null
+                                                                dragPointerPosition = null
                                                             }
                                                         )
                                                         edgeScrollJob?.cancel()
