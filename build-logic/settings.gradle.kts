@@ -27,6 +27,10 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 dependencyResolutionManagement {
     repositories {
         google()
+        // build-logic is an included build with its own repository set.
+        // Mirror Kotlin plugin artifacts here as well as in the root build.
+        maven("https://maven.aliyun.com/repository/gradle-plugin")
+        maven("https://maven.aliyun.com/repository/public")
         mavenCentral()
     }
     versionCatalogs {
