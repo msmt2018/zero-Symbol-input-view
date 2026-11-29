@@ -26,8 +26,8 @@ import org.junit.runner.RunWith
  * Run on an emulator/device with:
  * ./gradlew :zero-symbol-input-view-v2-compose:connectedDebugAndroidTest
  *
- * Visual-only assertions (DragPreview alignment, clipping and touch interception) are
- * covered by docs/MANUAL_TESTING_SYMBOL_MANAGER.md and must also be recorded on device.
+ * Geometry-sensitive drag behavior and edge auto-scroll also require the manual
+ * device matrix documented in docs/MANUAL_TESTING_SYMBOL_MANAGER.md.
  */
 @RunWith(AndroidJUnit4::class)
 class SymbolManagerManualGestureTest {
