@@ -1041,7 +1041,7 @@ fun SymbolDrawerManagerScreen(
                                                                 pointerPosition = Offset(
                                                                     x = info.offset.x + info.size.width - dragHandleEndInsetPx - dragHandleWidthPx + start.x,
                                                                     y = info.offset.y +
-                                                                        (info.size.height - dragHandleHeightPx).coerceAtLeast(0) / 2f +
+                                                                        (info.size.height - dragHandleHeightPx).coerceAtLeast(0f) / 2f +
                                                                         start.y
                                                                 )
                                                                 dragWorkingGroupId = group.id
@@ -1582,6 +1582,7 @@ fun SymbolDrawerManagerScreen(
                 TextButton(onClick = { errorMessage = null }) { Text(context.getString(R.string.compose_manager_ok)) }
             }
         )
+    }
     }
 }
 
