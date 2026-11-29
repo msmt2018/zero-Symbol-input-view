@@ -926,7 +926,8 @@ fun SymbolDrawerManagerScreen(
                                     dragWorkingOrder = pageVisibleSymbols.toList()
                                     draggingSymbolId = symbolId
 
-                                    fun updateReorderTarget() {
+                                    var lastReorderPointerPosition = pointerPosition
+                                    fun updateReorderTarget(forceForAutoScroll: Boolean = false) {
                                         val working = dragWorkingOrder ?: return
                                         val layout = symbolListState.layoutInfo
                                         val target = layout.visibleItemsInfo.firstOrNull { info ->
@@ -944,6 +945,19 @@ fun SymbolDrawerManagerScreen(
                                         val targetIndex = working.indexOfFirst { it.id == targetId }
                                         if (from < 0 || targetIndex !in working.indices) return
 
+                                        // A reorder changes the grid layout under a stationary pointer.
+                                        // Require meaningful pointer travel before accepting another
+                                        // target, otherwise repeated move events can cascade the first
+                                        // item through several rows without the finger crossing them.
+                                        val movementSinceLastReorder =
+                                            abs(pointerPosition.x - lastReorderPointerPosition.x) +
+                                                abs(pointerPosition.y - lastReorderPointerPosition.y)
+                                        val minimumReorderTravel =
+                                            minOf(target.size.width, target.size.height) * 0.35f
+                                        if (!forceForAutoScroll &&
+                                            movementSinceLastReorder < minimumReorderTravel
+                                        ) return
+
                                         val centerX = target.offset.x + target.size.width / 2f
                                         val centerY = target.offset.y + target.size.height / 2f
                                         val insertAfter = pointerPosition.y > centerY ||
@@ -959,6 +973,7 @@ fun SymbolDrawerManagerScreen(
                                             dragWorkingOrder = working.toMutableList().apply {
                                                 add(to, removeAt(from))
                                             }
+                                            lastReorderPointerPosition = pointerPosition
                                         }
                                     }
 
@@ -987,9 +1002,20 @@ fun SymbolDrawerManagerScreen(
                                                         else -> 0f
                                                     }
                                                     if (edgeFraction != 0f && frameSeconds > 0f) {
-                                                        val distance = edgeFraction * 840f * frameSeconds
+                                                        // Express the cap in dp/s so density does not
+                                                        // change the perceived edge-scroll speed. A
+                                                        // quadratic curve avoids a sudden jump to a
+                                                        // high speed as soon as the pointer enters
+                                                        // the edge activation zone.
+                                                        val easedEdgeFraction =
+                                                            edgeFraction * abs(edgeFraction)
+                                                        val maxAutoScrollPxPerSecond = 360.dp.toPx()
+                                                        val distance =
+                                                            easedEdgeFraction * maxAutoScrollPxPerSecond * frameSeconds
                                                         val consumed = symbolListState.scrollBy(distance)
-                                                        if (consumed != 0f) updateReorderTarget()
+                                                        if (consumed != 0f) {
+                                                            updateReorderTarget(forceForAutoScroll = true)
+                                                        }
                                                     }
                                                 }
                                             }
