@@ -253,11 +253,12 @@ jobs:
           set -euo pipefail
           LOG="$RUNNER_TEMP/compose-migration-audit.log"
           for attempt in 1 2 3; do
-            if ./gradlew :zero-symbol-input-view-v2-compose:auditComposeMigration --no-daemon --stacktrace >"$LOG" 2>&1; then
+            STATUS=0
+            ./gradlew :zero-symbol-input-view-v2-compose:auditComposeMigration --no-daemon --stacktrace >"$LOG" 2>&1 || STATUS=$?
+            if [ "$STATUS" -eq 0 ]; then
               cat "$LOG"
               exit 0
             fi
-            STATUS=$?
             cat "$LOG"
             if grep -Eqi 'status code 403|Forbidden|status code 429|Too Many Requests|status code 5[0-9][0-9]|HTTP 5[0-9][0-9]|temporarily unavailable|Connection reset|Read timed out|Connect timed out' "$LOG" && [ "$attempt" -lt 3 ]; then
               DELAY=$((attempt * 30))
