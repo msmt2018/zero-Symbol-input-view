@@ -921,7 +921,8 @@ fun SymbolDrawerManagerScreen(
                                     activeFilter != SymbolManagerFilter.ALL || batchMode
                                 ) return@pointerInput
 
-                                awaitEachGesture {
+                                coroutineScope {
+                                    awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val layoutAtDown = symbolListState.layoutInfo
                                     val handleWidth = 48.dp.toPx()
@@ -984,7 +985,6 @@ fun SymbolDrawerManagerScreen(
 
                                     var releasedNormally = false
                                     try {
-                                        coroutineScope {
                                             val edgeScrollJob = launch {
                                                 val edgeSize = 64.dp.toPx()
                                                 var previousFrameNanos = 0L
@@ -1022,7 +1022,6 @@ fun SymbolDrawerManagerScreen(
                                                 updateReorderTarget()
                                             }
                                             edgeScrollJob.cancel()
-                                        }
                                     } finally {
                                         val reordered = dragWorkingOrder
                                         dragWorkingOrder = null
@@ -1036,6 +1035,7 @@ fun SymbolDrawerManagerScreen(
                                                 manager.reorderSymbols(group.id, reordered.map { it.id })
                                             }
                                         }
+                                    }
                                     }
                                 }
                             }
