@@ -1229,6 +1229,7 @@ fun SymbolDrawerManagerScreen(
                                     }
                                 }
                             }
+                            }
                             val draggedSymbol = if (dragWorkingGroupId == group.id) {
                                 dragWorkingOrder?.firstOrNull { it.id == draggingSymbolId }
                             } else null
