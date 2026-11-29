@@ -44,6 +44,7 @@
  */
 package com.zerostudio.idea.widget.editor.symbolinput.v2
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -108,5 +109,41 @@ class SymbolDrawerDragPolicyTest {
             expandedHeightPx = 80,
             childCanScrollUp = false
         ))
+    }
+
+    @Test fun reorderIndexAccountsForRemovalBeforeInsertion() {
+        assertEquals(
+            1,
+            SymbolDrawerDragPolicy.resolveReorderIndex(
+                itemCount = 5,
+                draggedIndex = 0,
+                targetIndex = 2,
+                insertAfterTarget = true
+            )
+        )
+        assertEquals(
+            1,
+            SymbolDrawerDragPolicy.resolveReorderIndex(
+                itemCount = 5,
+                draggedIndex = 4,
+                targetIndex = 1,
+                insertAfterTarget = false
+            )
+        )
+    }
+
+    @Test fun reorderIndexDoesNotMoveAnItemBeforeItselfOrOutsideTheGrid() {
+        assertEquals(
+            null,
+            SymbolDrawerDragPolicy.resolveReorderIndex(4, 2, 2, insertAfterTarget = false)
+        )
+        assertEquals(
+            null,
+            SymbolDrawerDragPolicy.resolveReorderIndex(4, -1, 2, insertAfterTarget = false)
+        )
+        assertEquals(
+            3,
+            SymbolDrawerDragPolicy.resolveReorderIndex(4, 0, 3, insertAfterTarget = true)
+        )
     }
 }
