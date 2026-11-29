@@ -134,6 +134,7 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.model.ClipboardOperation
 import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolAction
 import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolGroup
 import com.zerostudio.idea.widget.editor.symbolinput.v2.SymbolDrawer
+import com.zerostudio.idea.widget.editor.symbolinput.v2.SymbolDrawerDragPolicy
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.SymbolDrawerSettings
 import com.zerostudio.idea.widget.editor.symbolinput.v2.rememberSymbolDrawerState
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.rememberJsonDocumentPicker
@@ -816,6 +817,7 @@ fun SymbolDrawerManagerScreen(
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val density = LocalDensity.current
                 val dragHandleWidthPx = with(density) { 40.dp.toPx() }
+                val dragHandleEndInsetPx = with(density) { 8.dp.toPx() }
                 val dragHandleHeightPx = with(density) { 56.dp.toPx() }
                 val widthDp = maxWidth.value.takeIf { it.isFinite() } ?: 600f
                 val heightDp = maxHeight.value.takeIf { it.isFinite() } ?: 800f
@@ -1062,7 +1064,7 @@ fun SymbolDrawerManagerScreen(
                                                                     .firstOrNull { it.key == symbol.id }
                                                                     ?: return@detectDragGesturesAfterLongPress
                                                                 pointerPosition = Offset(
-                                                                    x = info.offset.x + info.size.width - dragHandleWidthPx + start.x,
+                                                                    x = info.offset.x + info.size.width - dragHandleEndInsetPx - dragHandleWidthPx + start.x,
                                                                     y = info.offset.y +
                                                                         (info.size.height - dragHandleHeightPx).coerceAtLeast(0) / 2f +
                                                                         start.y
