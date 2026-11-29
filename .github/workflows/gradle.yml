@@ -248,7 +248,28 @@ jobs:
           exit 1
 
       - name: Audit Compose migration inventory
-        run: ./gradlew :zero-symbol-input-view-v2-compose:auditComposeMigration
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/compose-migration-audit.log"
+          for attempt in 1 2 3; do
+            if ./gradlew :zero-symbol-input-view-v2-compose:auditComposeMigration --no-daemon --stacktrace >"$LOG" 2>&1; then
+              cat "$LOG"
+              exit 0
+            fi
+            STATUS=$?
+            cat "$LOG"
+            if grep -Eqi 'status code 403|Forbidden|status code 429|Too Many Requests|status code 5[0-9][0-9]|HTTP 5[0-9][0-9]|temporarily unavailable|Connection reset|Read timed out|Connect timed out' "$LOG" && [ "$attempt" -lt 3 ]; then
+              DELAY=$((attempt * 30))
+              echo "::warning::Transient Maven/plugin repository failure; retrying Compose migration audit in ${DELAY}s (attempt ${attempt}/3)."
+              sleep "$DELAY"
+              continue
+            fi
+            echo "::error::Compose migration audit failed after attempt ${attempt}; see Gradle output above."
+            exit "$STATUS"
+          done
+          echo "::error::Compose migration audit exhausted its retry budget."
+          exit 1
 
       - name: Enforce Compose source, core-state, artifact, and runtime dependency boundaries
         run: >-
