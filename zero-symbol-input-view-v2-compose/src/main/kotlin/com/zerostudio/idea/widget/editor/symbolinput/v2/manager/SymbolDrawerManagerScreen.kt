@@ -1,4 +1,4 @@
-/*
+/* 
  * This file is part of zero-Symbol-input-view-V2.
  *
  * Copyright (C) 2026 android_zero
@@ -1549,4 +1549,76 @@ fun SymbolDrawerManagerScreen(
     }
 }
 
+@Composable
+private fun symbolActionSummary(
+    symbol: SymbolEntry,
+    legacyLabels: List<String>
+): String {
+    val shortName = symbolActionDisplayName(symbol.shortAction, symbol.legacyShortActionId, legacyLabels)
+    val longName = symbol.longAction?.let {
+        symbolActionDisplayName(it, symbol.legacyLongActionId, legacyLabels)
+    } ?: LocalContext.current.getString(R.string.symbol_manager_none)
+    return LocalContext.current.getString(R.string.symbol_interaction_tap_long_press, shortName, longName)
+}
 
+@Composable
+private fun symbolActionDisplayName(
+    action: SymbolAction,
+    legacyId: Int?,
+    legacyLabels: List<String>
+): String {
+    if (legacyId != null) {
+        val index = LegacySymbolActionCatalog.values.indexOf(legacyId)
+        legacyLabels.getOrNull(index)?.let { return it }
+    }
+    return when (action) {
+        is SymbolAction.InsertText -> LocalContext.current.getString(R.string.compose_ui_action_insert_text)
+        is SymbolAction.ReplaceSelection -> LocalContext.current.getString(R.string.compose_ui_action_replace_selection)
+        is SymbolAction.SurroundSelection -> LocalContext.current.getString(R.string.compose_ui_action_surround_selection)
+        is SymbolAction.MoveCursor -> LocalContext.current.getString(R.string.compose_ui_action_move_cursor, cursorTargetLabel(action.target))
+        is SymbolAction.Delete -> LocalContext.current.getString(R.string.compose_ui_action_delete, deleteKindLabel(action.kind))
+        is SymbolAction.TransformSelection -> LocalContext.current.getString(R.string.compose_ui_action_transform, selectionTransformLabel(action.transform))
+        is SymbolAction.EditorCommand -> localizedBuiltinSymbolActionOptions(LocalContext.current).firstOrNull { it.commandId == action.commandId }?.label
+            ?: LocalContext.current.getString(R.string.compose_ui_action_editor_command, action.commandId)
+        is SymbolAction.Clipboard -> LocalContext.current.getString(R.string.compose_ui_action_clipboard, clipboardOperationLabel(action.operation))
+        SymbolAction.OpenManager -> LocalContext.current.getString(R.string.compose_ui_action_open_manager)
+        is SymbolAction.Composite -> LocalContext.current.getString(R.string.compose_ui_action_composite, action.actions.size)
+        is SymbolAction.Extension -> LocalContext.current.getString(R.string.compose_ui_action_extension, action.extensionId)
+    }
+}
+
+
+@Composable
+private fun cursorTargetLabel(target: CursorTarget): String = when (target) {
+    CursorTarget.LEFT -> LocalContext.current.getString(R.string.compose_ui_cursor_left)
+    CursorTarget.RIGHT -> LocalContext.current.getString(R.string.compose_ui_cursor_right)
+    CursorTarget.UP -> LocalContext.current.getString(R.string.compose_ui_cursor_up)
+    CursorTarget.DOWN -> LocalContext.current.getString(R.string.compose_ui_cursor_down)
+    CursorTarget.LINE_START -> LocalContext.current.getString(R.string.compose_ui_cursor_line_start)
+    CursorTarget.LINE_END -> LocalContext.current.getString(R.string.compose_ui_cursor_line_end)
+    CursorTarget.DOCUMENT_START -> LocalContext.current.getString(R.string.compose_ui_cursor_document_start)
+    CursorTarget.DOCUMENT_END -> LocalContext.current.getString(R.string.compose_ui_cursor_document_end)
+}
+
+@Composable
+private fun deleteKindLabel(kind: DeleteKind): String = when (kind) {
+    DeleteKind.BACKWARD -> LocalContext.current.getString(R.string.compose_ui_delete_backward)
+    DeleteKind.FORWARD -> LocalContext.current.getString(R.string.compose_ui_delete_forward)
+    DeleteKind.CURRENT_LINE -> LocalContext.current.getString(R.string.compose_ui_delete_current_line)
+    DeleteKind.TO_LINE_START -> LocalContext.current.getString(R.string.compose_ui_delete_to_line_start)
+    DeleteKind.TO_LINE_END -> LocalContext.current.getString(R.string.compose_ui_delete_to_line_end)
+}
+
+@Composable
+private fun selectionTransformLabel(transform: SelectionTransform): String = when (transform) {
+    SelectionTransform.UPPERCASE -> LocalContext.current.getString(R.string.compose_ui_transform_uppercase)
+    SelectionTransform.LOWERCASE -> LocalContext.current.getString(R.string.compose_ui_transform_lowercase)
+    SelectionTransform.TOGGLE_CASE -> LocalContext.current.getString(R.string.compose_ui_transform_toggle_case)
+}
+
+@Composable
+private fun clipboardOperationLabel(operation: ClipboardOperation): String = when (operation) {
+    ClipboardOperation.COPY -> LocalContext.current.getString(R.string.compose_ui_clipboard_copy)
+    ClipboardOperation.CUT -> LocalContext.current.getString(R.string.compose_ui_clipboard_cut)
+    ClipboardOperation.PASTE -> LocalContext.current.getString(R.string.compose_ui_clipboard_paste)
+}
