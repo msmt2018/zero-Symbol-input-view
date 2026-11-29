@@ -239,10 +239,8 @@ class SymbolManagerManualGestureTest {
                 x = before.right - gridBefore.left - with(compose.density) { 24.dp.toPx() },
                 y = before.center.y - gridBefore.top
             )
-            val scrollBefore = lazyGrid.fetchSemanticsNode().config
-                .getOrNull(SemanticsProperties.VerticalScrollAxisRange)
-                ?.value?.invoke()
-                ?: error("LazyGrid vertical scroll semantics are unavailable")
+            val scrollBefore = lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+                .value()
 
             grid.performTouchInput {
                 down(localStart)
@@ -264,10 +262,8 @@ class SymbolManagerManualGestureTest {
                 previousTop = currentTop
             }
 
-            val scrollAfter = lazyGrid.fetchSemanticsNode().config
-                .getOrNull(SemanticsProperties.VerticalScrollAxisRange)
-                ?.value?.invoke()
-                ?: error("LazyGrid vertical scroll semantics are unavailable")
+            val scrollAfter = lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+                .value()
             grid.performTouchInput { up() }
             compose.waitForIdle()
             assertTrue(
@@ -374,10 +370,8 @@ class SymbolManagerManualGestureTest {
             y = gridBounds.height - with(compose.density) { 8.dp.toPx() }
         )
         fun scrollPositionPx(): Float =
-            lazyGrid.fetchSemanticsNode().config
-                .getOrNull(SemanticsProperties.VerticalScrollAxisRange)
-                ?.value?.invoke()
-                ?: error("LazyGrid vertical scroll semantics are unavailable")
+            lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+                .value()
 
         val beforeScroll = scrollPositionPx()
         grid.performTouchInput {
