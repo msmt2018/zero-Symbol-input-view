@@ -1038,7 +1038,6 @@ fun SymbolDrawerManagerScreen(
                                                 }
                                                 change.consume()
                                                 pointerPosition = change.position
-                                                dragPointerPosition = pointerPosition
                                                 updateReorderTarget()
                                             }
                                             edgeScrollJob.cancel()
