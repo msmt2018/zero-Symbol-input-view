@@ -1117,8 +1117,7 @@ fun SymbolDrawerManagerScreen(
                                             )
                                         }
                                         Box(
-                                            Modifier.width(40.dp).heightIn(min = 56.dp)
-                                                ,
+                                            Modifier.width(40.dp).heightIn(min = 56.dp),
                                             contentAlignment = androidx.compose.ui.Alignment.Center
                                         ) {
                                             Icon(
