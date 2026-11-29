@@ -163,15 +163,18 @@ class SymbolManagerManualGestureTest {
             down(start)
             advanceEventTime(700)
             moveTo(target)
-            advanceEventTime(180)
+            repeat(12) {
+                advanceEventTime(80)
+                moveTo(target)
+            }
             up()
         }
         compose.waitForIdle()
 
         val finalIds = repository.loadGroups().single().symbols.map { it.id }
-        assertNotEquals(
-            "The long-press drag must have applied a reorder to the target item",
-            original.symbols.map { it.id },
+        assertEquals(
+            "Holding the pointer over the same target must not cascade the dragged item through later rows",
+            listOf(2L, 1L) + (3L..12L).toList(),
             finalIds
         )
         assertEquals("No symbol may be lost during reorder", 12, finalIds.distinct().size)
