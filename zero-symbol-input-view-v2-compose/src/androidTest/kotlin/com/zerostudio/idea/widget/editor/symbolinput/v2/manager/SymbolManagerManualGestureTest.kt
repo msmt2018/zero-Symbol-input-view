@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -58,6 +59,77 @@ class SymbolManagerManualGestureTest {
         // LazyVerticalGrid only composes items in or near the viewport. Assert a
         // deterministic visible item instead of requiring all off-screen items to exist.
         compose.onNodeWithTag("symbol-manager-item-1").assertExists()
+    }
+
+    @Test
+    fun dragDoesNotCreateFloatingPreview() {
+        val repository = ManualTestRepository(listOf(sampleGroup()))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val firstItem = compose.onNodeWithTag("symbol-manager-item-1")
+            .fetchSemanticsNode().boundsInRoot
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+        val start = Offset(
+            x = firstItem.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
+            y = firstItem.center.y - gridBounds.top
+        )
+
+        // Keep the pointer down across two injection blocks so the assertion
+        // observes the active long-press drag, not only the idle screen.
+        grid.performTouchInput {
+            down(start)
+            advanceEventTime(700)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("symbol-manager-drag-preview").assertDoesNotExist()
+
+        grid.performTouchInput {
+            moveBy(Offset(0f, with(compose.density) { 24.dp.toPx() }))
+            advanceEventTime(100)
+            up()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("symbol-manager-drag-preview").assertDoesNotExist()
+    }
+
+    @Test
+    fun tinyDownwardMovementOfFirstItemDoesNotReorderTheList() {
+        val original = sampleGroup()
+        val repository = ManualTestRepository(listOf(original))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val firstItem = compose.onNodeWithTag("symbol-manager-item-1")
+            .fetchSemanticsNode().boundsInRoot
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+        val start = Offset(
+            x = firstItem.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
+            y = firstItem.center.y - gridBounds.top
+        )
+
+        grid.performTouchInput {
+            down(start)
+            advanceEventTime(700)
+            moveBy(Offset(0f, with(compose.density) { 3.dp.toPx() }))
+            advanceEventTime(900)
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(
+            "A tiny downward pointer movement must not cascade into a reorder",
+            original.symbols.map { it.id },
+            repository.loadGroups().single().symbols.map { it.id }
+        )
     }
 
     @Test
