@@ -155,6 +155,8 @@ import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
 
 internal val SymbolManagerDragTranslationYKey = SemanticsPropertyKey<Float>("SymbolManagerDragTranslationY")
+internal val SymbolManagerAutoScrollDistanceYKey = SemanticsPropertyKey<Float>("SymbolManagerAutoScrollDistanceY")
+internal val SymbolManagerAutoScrollElapsedSecondsKey = SemanticsPropertyKey<Float>("SymbolManagerAutoScrollElapsedSeconds")
 
 /**
  * Compose-native symbol data manager. Persistence and JSON codecs remain in
@@ -215,6 +217,8 @@ fun SymbolDrawerManagerScreen(
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
     var dragPointerPosition by remember { mutableStateOf(Offset.Zero) }
     var dragTouchOffset by remember { mutableStateOf(Offset.Zero) }
+    var edgeAutoScrollDistancePx by remember { mutableStateOf(0f) }
+    var edgeAutoScrollElapsedSeconds by remember { mutableStateOf(0f) }
     var batchMode by remember { mutableStateOf(false) }
     var undoLabel by remember { mutableStateOf<String?>(null) }
     var operationMessage by remember { mutableStateOf<String?>(null) }
@@ -903,6 +907,18 @@ fun SymbolDrawerManagerScreen(
                         Box(
                             Modifier.fillMaxWidth().weight(1f)
                                 .testTag("symbol-manager-grid-${group.id}")
+                                .semantics {
+                                    val draggedOffset = draggingSymbolId?.let { id ->
+                                        symbolListState.layoutInfo.visibleItemsInfo
+                                            .firstOrNull { it.key == id }?.offset
+                                    }
+                                    if (draggedOffset != null) {
+                                        this[SymbolManagerDragTranslationYKey] =
+                                            dragPointerPosition.y - draggedOffset.y - dragTouchOffset.y
+                                    }
+                                    this[SymbolManagerAutoScrollDistanceYKey] = edgeAutoScrollDistancePx
+                                    this[SymbolManagerAutoScrollElapsedSecondsKey] = edgeAutoScrollElapsedSeconds
+                                }
                                 .pointerInput(
                                 group.id, searchQuery, activeFilter, batchMode
                             ) {
@@ -941,6 +957,8 @@ fun SymbolDrawerManagerScreen(
                                     // Seed from the exact list currently supplied to LazyGrid.
                                     dragWorkingOrder = pageVisibleSymbols.toList()
                                     draggingSymbolId = symbolId
+                                    edgeAutoScrollDistancePx = 0f
+                                    edgeAutoScrollElapsedSeconds = 0f
 
                                     var lastReorderPointerPosition = pointerPosition
                                     fun updateReorderTarget(forceForAutoScroll: Boolean = false) {
@@ -1030,10 +1048,12 @@ fun SymbolDrawerManagerScreen(
                                                         }
                                                         if (edgeFraction == 0f) break
                                                         if (frameSeconds > 0f) {
+                                                            edgeAutoScrollElapsedSeconds += frameSeconds
                                                             val easedEdgeFraction = edgeFraction * abs(edgeFraction)
                                                             val maxAutoScrollPxPerSecond = 120.dp.toPx()
                                                             val distance = easedEdgeFraction * maxAutoScrollPxPerSecond * frameSeconds
                                                             val consumed = symbolListState.scrollBy(distance)
+                                                            edgeAutoScrollDistancePx += abs(consumed)
                                                             if (consumed != 0f) {
                                                                 updateReorderTarget(forceForAutoScroll = true)
                                                             }
