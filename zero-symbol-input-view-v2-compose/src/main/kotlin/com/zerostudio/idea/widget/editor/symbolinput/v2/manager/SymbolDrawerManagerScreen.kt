@@ -144,7 +144,6 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.SymbolDrawerDragPolicy
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.SymbolDrawerSettings
 import com.zerostudio.idea.widget.editor.symbolinput.v2.rememberSymbolDrawerState
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.rememberJsonDocumentPicker
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.scrollBy
