@@ -954,10 +954,11 @@ class SymbolDrawerView @JvmOverloads constructor(
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        val wasHorizontalGestureLocked = interactionController.isHorizontalGestureLocked
         val intercepted = interactionController.onInterceptTouchEvent(event) { x, y ->
             canScrollableDescendantScrollVertically(-1, x, y)
         }
-        if (interactionController.isHorizontalGestureLocked) {
+        if (interactionController.isHorizontalGestureLocked && !wasHorizontalGestureLocked) {
             // A vertical grid inside a ViewPager2 page may have propagated
             // requestDisallowInterceptTouchEvent(true) to ViewPager2's internal
             // RecyclerView before the horizontal axis was known. Clear that
