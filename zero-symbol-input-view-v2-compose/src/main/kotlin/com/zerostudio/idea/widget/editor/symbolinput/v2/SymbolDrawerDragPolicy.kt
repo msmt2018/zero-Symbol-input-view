@@ -64,4 +64,25 @@ internal object SymbolDrawerDragPolicy {
             else -> false
         }
     }
+
+    /**
+     * Resolves the final index after removing the dragged item from the order.
+     * The target index is measured in the current LazyGrid item order.
+     */
+    fun resolveReorderIndex(
+        itemCount: Int,
+        draggedIndex: Int,
+        targetIndex: Int,
+        insertAfterTarget: Boolean
+    ): Int? {
+        if (itemCount <= 1 ||
+            draggedIndex !in 0 until itemCount ||
+            targetIndex !in 0 until itemCount ||
+            draggedIndex == targetIndex
+        ) return null
+
+        val insertionIndex = targetIndex + if (insertAfterTarget) 1 else 0
+        return (if (draggedIndex < insertionIndex) insertionIndex - 1 else insertionIndex)
+            .coerceIn(0, itemCount - 1)
+    }
 }
