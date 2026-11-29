@@ -1208,11 +1208,13 @@ fun SymbolDrawerManagerScreen(
                             val draggedSymbol = if (dragWorkingGroupId == group.id) {
                                 dragWorkingOrder?.firstOrNull { it.id == draggingSymbolId }
                             } else null
-                            val pointer = dragPointerPosition
-                            if (draggedSymbol != null && pointer != null) {
+                            if (draggedSymbol != null && draggingSymbolId != null) {
                                 Card(
                                     modifier = Modifier
                                         .offset {
+                                            // Read the high-frequency pointer state in the
+                                            // placement lambda, not during parent composition.
+                                            val pointer = dragPointerPosition ?: Offset.Zero
                                             androidx.compose.ui.unit.IntOffset(
                                                 x = (pointer.x + with(density) { 12.dp.toPx() }).roundToInt(),
                                                 y = (pointer.y - with(density) { 72.dp.toPx() }).roundToInt()
