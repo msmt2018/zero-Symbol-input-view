@@ -100,6 +100,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -138,7 +139,6 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.SymbolDrawerSet
 import com.zerostudio.idea.widget.editor.symbolinput.v2.rememberSymbolDrawerState
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.rememberJsonDocumentPicker
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.scrollBy
@@ -1028,31 +1028,39 @@ fun SymbolDrawerManagerScreen(
                                                                 edgeScrollJob?.cancel()
                                                                 edgeScrollJob = launch {
                                                                     val edgeSize = with(density) { 64.dp.toPx() }
+                                                                    var previousFrameNanos = 0L
                                                                     while (draggingSymbolId == symbol.id) {
+                                                                        val frameNanos = withFrameNanos { it }
+                                                                        val frameSeconds = if (previousFrameNanos == 0L) {
+                                                                            0f
+                                                                        } else {
+                                                                            ((frameNanos - previousFrameNanos) / 1_000_000_000f)
+                                                                                .coerceIn(0f, 0.05f)
+                                                                        }
+                                                                        previousFrameNanos = frameNanos
+
                                                                         val layout = symbolListState.layoutInfo
                                                                         val viewportStart = layout.viewportStartOffset.toFloat()
                                                                         val viewportEnd = layout.viewportEndOffset.toFloat()
-                                                                        val distance = when {
+                                                                        val edgeFraction = when {
                                                                             pointerPosition.y < viewportStart + edgeSize ->
                                                                                 -((viewportStart + edgeSize - pointerPosition.y) / edgeSize)
-                                                                                    .coerceIn(0f, 1f) * 32f
+                                                                                    .coerceIn(0f, 1f)
                                                                             pointerPosition.y > viewportEnd - edgeSize ->
                                                                                 ((pointerPosition.y - (viewportEnd - edgeSize)) / edgeSize)
-                                                                                    .coerceIn(0f, 1f) * 32f
+                                                                                    .coerceIn(0f, 1f)
                                                                             else -> 0f
                                                                         }
-                                                                        if (distance != 0f) {
+                                                                        if (edgeFraction != 0f && frameSeconds > 0f) {
+                                                                            // Pixels per second keeps auto-scroll consistent on
+                                                                            // 60 Hz, 90 Hz and 120 Hz displays.
+                                                                            val distance = edgeFraction * 720f * frameSeconds
                                                                             val consumed = symbolListState.scrollBy(distance)
                                                                             if (consumed != 0f) {
                                                                                 // Re-evaluate the item under the stationary finger
-                                                                                // after each auto-scroll/layout pass.
-                                                                                delay(16)
+                                                                                // after each scroll/layout frame.
                                                                                 updateReorderTarget()
-                                                                            } else {
-                                                                                delay(32)
                                                                             }
-                                                                        } else {
-                                                                            delay(16)
                                                                         }
                                                                     }
                                                                 }
