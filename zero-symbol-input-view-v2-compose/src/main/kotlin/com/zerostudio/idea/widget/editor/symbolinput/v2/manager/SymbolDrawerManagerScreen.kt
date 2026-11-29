@@ -806,6 +806,7 @@ fun SymbolDrawerManagerScreen(
         }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val density = LocalDensity.current
+                val viewportWidthPx = with(density) { maxWidth.roundToPx() }
                 val dragHandleWidthPx = with(density) { 40.dp.toPx() }
                 val dragHandleEndInsetPx = with(density) { 8.dp.toPx() }
                 val dragHandleHeightPx = with(density) { 56.dp.toPx() }
@@ -1257,7 +1258,7 @@ fun SymbolDrawerManagerScreen(
                                             val pointer = dragPointerPosition ?: Offset.Zero
                                             val previewWidth = dragPreviewSize.width
                                             val previewHeight = dragPreviewSize.height
-                                            val viewportWidth = constraints.maxWidth
+                                            val viewportWidth = viewportWidthPx
                                             val gap = 12.dp.roundToPx()
                                             val x = (pointer.x - previewWidth / 2f)
                                                 .coerceIn(0f, (viewportWidth - previewWidth).coerceAtLeast(0).toFloat())
