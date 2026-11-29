@@ -115,8 +115,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.widget.editor.symbolinput.v2.compose.R
@@ -212,9 +210,6 @@ fun SymbolDrawerManagerScreen(
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
     var dragPointerPosition by remember { mutableStateOf<Offset?>(null) }
     var dragPreviewSize by remember { mutableStateOf(IntSize.Zero) }
-    var draggedItemPositionInRoot by remember { mutableStateOf<Offset?>(null) }
-    var draggedItemSize by remember { mutableStateOf(IntSize.Zero) }
-    var dragPreviewHostPositionInRoot by remember { mutableStateOf<Offset?>(null) }
     var batchMode by remember { mutableStateOf(false) }
     var undoLabel by remember { mutableStateOf<String?>(null) }
     var operationMessage by remember { mutableStateOf<String?>(null) }
@@ -922,9 +917,6 @@ fun SymbolDrawerManagerScreen(
                     } else {
                         Box(
                             Modifier.fillMaxWidth().weight(1f)
-                                .onGloballyPositioned { coordinates ->
-                                    dragPreviewHostPositionInRoot = coordinates.positionInRoot()
-                                }
                                 .pointerInput(
                                 group.id, searchQuery, activeFilter, batchMode
                             ) {
@@ -954,7 +946,9 @@ fun SymbolDrawerManagerScreen(
                                     var pointerPosition = longPress.position
                                     longPress.consume()
                                     dragWorkingGroupId = group.id
-                                    dragWorkingOrder = group.symbols.toList()
+                                    // The drag is only enabled for the unfiltered ALL view.
+                                    // Seed from the exact list currently supplied to LazyGrid.
+                                    dragWorkingOrder = pageVisibleSymbols.toList()
                                     draggingSymbolId = symbolId
                                     dragPointerPosition = pointerPosition
 
@@ -1055,8 +1049,6 @@ fun SymbolDrawerManagerScreen(
                                         dragWorkingGroupId = null
                                         draggingSymbolId = null
                                         dragPointerPosition = null
-                                        draggedItemPositionInRoot = null
-                                        draggedItemSize = IntSize.Zero
                                         if (releasedNormally && reordered != null &&
                                             reordered.map { it.id } != group.symbols.map { it.id }
                                         ) {
@@ -1084,12 +1076,6 @@ fun SymbolDrawerManagerScreen(
                                 )
                                 Card(
                                     modifier = (if (draggingSymbolId == null) Modifier.animateItem() else Modifier)
-                                        .onGloballyPositioned { coordinates ->
-                                            if (draggingSymbolId == symbol.id) {
-                                                draggedItemPositionInRoot = coordinates.positionInRoot()
-                                                draggedItemSize = coordinates.size
-                                            }
-                                        }
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
@@ -1272,30 +1258,25 @@ fun SymbolDrawerManagerScreen(
                                         .onSizeChanged { dragPreviewSize = it }
                                         .zIndex(10f)
                                         .offset {
-                                            // Convert the dragged item's actual on-screen position
-                                            // into this overlay Box's local coordinate space.
-                                            // This avoids LazyGrid's viewport/content offset mismatch.
-                                            val itemPosition = draggedItemPositionInRoot
-                                            val hostPosition = dragPreviewHostPositionInRoot
-                                            if (itemPosition == null || hostPosition == null) {
+                                            // LazyGridItemInfo.offset and this overlay share the
+                                            // same viewport coordinate space. Avoid root-coordinate
+                                            // conversion, which could leave the preview at (0, 0)
+                                            // or outside the visible viewport during first layout.
+                                            val itemInfo = symbolListState.layoutInfo.visibleItemsInfo
+                                                .firstOrNull { it.key == draggingSymbolId }
+                                            if (itemInfo == null) {
                                                 androidx.compose.ui.unit.IntOffset.Zero
                                             } else {
                                                 val previewWidth = dragPreviewSize.width
                                                 val previewHeight = dragPreviewSize.height
-                                                val viewportWidth = viewportWidthPx
-                                                val itemLeft = itemPosition.x - hostPosition.x
-                                                val itemTop = itemPosition.y - hostPosition.y
-                                                val centeredX = itemLeft +
-                                                    (draggedItemSize.width - previewWidth) / 2f
+                                                val centeredX = itemInfo.offset.x +
+                                                    (itemInfo.size.width - previewWidth) / 2f
                                                 val x = centeredX.coerceIn(
-                                                    0f,
-                                                    (viewportWidth - previewWidth).coerceAtLeast(0).toFloat()
+                                                    0,
+                                                    (viewportWidthPx - previewWidth).coerceAtLeast(0)
                                                 )
-                                                val y = (itemTop - previewHeight).coerceAtLeast(0f)
-                                                androidx.compose.ui.unit.IntOffset(
-                                                    x.roundToInt(),
-                                                    y.roundToInt()
-                                                )
+                                                val y = (itemInfo.offset.y - previewHeight).coerceAtLeast(0)
+                                                androidx.compose.ui.unit.IntOffset(x, y)
                                             }
                                         }
                                 )
