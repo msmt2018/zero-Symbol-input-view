@@ -25,6 +25,10 @@ pluginManagement {
         // repositories first. Plugin Portal can serve the plugin POM while a
         // transitive Kotlin BOM is temporarily absent from its mirror.
         google()
+        // Keep a public Maven mirror ahead of Maven Central as a fallback for
+        // transient Central 403 responses affecting Kotlin Gradle plugin BOMs.
+        maven("https://maven.aliyun.com/repository/gradle-plugin")
+        maven("https://maven.aliyun.com/repository/public")
         mavenCentral()
         gradlePluginPortal()
     }
