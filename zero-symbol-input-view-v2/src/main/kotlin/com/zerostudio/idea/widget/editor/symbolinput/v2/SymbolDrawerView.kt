@@ -1017,8 +1017,21 @@ class SymbolDrawerView @JvmOverloads constructor(
         }
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean =
-        interactionController.onTouchEvent(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        // When the initial DOWN lands in the drawer's empty/collapsed area,
+        // ViewGroup has no child touch target and therefore routes subsequent
+        // MOVE events straight to onTouchEvent without another interception
+        // pass. Feed those self-targeted moves through the same axis/drag
+        // arbitration so a drawer drag works across the entire visible sheet.
+        // If a child was intercepted normally, isDragging is already true and
+        // the MOVE must not be applied twice.
+        if (event.actionMasked == MotionEvent.ACTION_MOVE && !interactionController.isDragging) {
+            interactionController.onInterceptTouchEvent(event) { x, y ->
+                canScrollableDescendantScrollVertically(-1, x, y)
+            }
+        }
+        return interactionController.onTouchEvent(event)
+    }
 
 
     private fun setParentIntercept(disallowIntercept: Boolean) {
