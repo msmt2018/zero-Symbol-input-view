@@ -116,6 +116,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.widget.editor.symbolinput.v2.compose.R
 import com.zerostudio.idea.widget.editor.symbolinput.v2.adaptive.AdaptiveContentLayoutResolver
@@ -917,6 +918,7 @@ fun SymbolDrawerManagerScreen(
                     } else {
                         Box(
                             Modifier.fillMaxWidth().weight(1f)
+                                .testTag("symbol-manager-grid-${group.id}")
                                 .pointerInput(
                                 group.id, searchQuery, activeFilter, batchMode
                             ) {
@@ -1076,6 +1078,7 @@ fun SymbolDrawerManagerScreen(
                                 )
                                 Card(
                                     modifier = (if (draggingSymbolId == null) Modifier.animateItem() else Modifier)
+                                        .testTag("symbol-manager-item-${symbol.id}")
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
@@ -1255,6 +1258,7 @@ fun SymbolDrawerManagerScreen(
                                     symbol = draggedSymbol,
                                     actionSummary = symbolActionSummary(draggedSymbol, legacyActionLabels),
                                     modifier = Modifier
+                                        .testTag("symbol-manager-drag-preview")
                                         .onSizeChanged { dragPreviewSize = it }
                                         .zIndex(10f)
                                         .offset {
