@@ -475,7 +475,10 @@ class DrawerUiContractTest {
             assertTrue("The attached drawer must have a laid-out touch surface", width > 0 && height > 0)
             val density = drawer.resources.displayMetrics.density
             val downX = location[0] + width / 2f
-            val downY = location[1] + height - 30f * density
+            // Stay clear of Android 15's bottom system-gesture exclusion area.
+            // A touch beginning 30dp above the window edge can be claimed by the
+            // navigation gesture handler and leave ActivityScenario's host PAUSED.
+            val downY = location[1] + height - 80f * density
             val dragY = (downY - 320f * density).coerceAtLeast(location[1] + 1f)
             val downTime = SystemClock.uptimeMillis()
             injectPointer(downTime, MotionEvent.ACTION_DOWN, downX, downY, downTime)
