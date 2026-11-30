@@ -394,13 +394,11 @@ jobs:
             zero-symbol-input-view-v2-compose/build/outputs/logs/**
 
   v2-library-instrumentation:
-    # This job exercises the frozen legacy View implementation. Keep running
-    # it for diagnostics, but do not let its known UI-contract failures block
-    # the new Compose module while the legacy module is intentionally untouched.
-    name: Legacy V2 View instrumentation (non-blocking) - Android ${{ matrix.api-level }}
+    # The View V2 runtime contract remains a required validation gate on every
+    # supported API level; gesture and settings regressions must fail CI.
+    name: V2 View instrumentation - Android ${{ matrix.api-level }}
     runs-on: ubuntu-latest
     needs: v2-library-validation
-    continue-on-error: true
     timeout-minutes: 60
     strategy:
       fail-fast: false
