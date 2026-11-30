@@ -125,7 +125,13 @@ class DrawerUiContractTest {
             0
         )
         try {
-            InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+            // UiAutomation injects at the display boundary; explicitly identify
+            // the event as touchscreen input so API 21/29/35 dispatch it through
+            // the same touch pipeline as a physical finger.
+            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            check(
+                InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+            ) { "Touch event injection was rejected: action=$action x=$xOnScreen y=$yOnScreen" }
         } finally {
             event.recycle()
         }
