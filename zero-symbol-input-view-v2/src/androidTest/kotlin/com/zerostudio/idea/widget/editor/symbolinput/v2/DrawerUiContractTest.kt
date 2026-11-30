@@ -125,7 +125,7 @@ class DrawerUiContractTest {
             0
         )
         try {
-            InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+            InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
         } finally {
             event.recycle()
         }
