@@ -241,6 +241,7 @@ fun SymbolDrawerManagerScreen(
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
     var dragPointerPosition by remember { mutableStateOf(Offset.Zero) }
     var dragTouchOffset by remember { mutableStateOf(Offset.Zero) }
+    var dragStartPointerPosition by remember { mutableStateOf(Offset.Zero) }
     var dragTranslationYPx by remember { mutableStateOf(0f) }
     var edgeAutoScrollDistancePx by remember { mutableStateOf(0f) }
     var edgeAutoScrollSignedDistancePx by remember { mutableStateOf(0f) }
@@ -971,6 +972,7 @@ fun SymbolDrawerManagerScreen(
                                         ?: return@awaitEachGesture
 
                                     var pointerPosition = longPress.position
+                                    dragStartPointerPosition = pointerPosition
                                     dragPointerPosition = pointerPosition
                                     dragTranslationYPx = 0f
                                     dragTouchOffset = pointerPosition - Offset(
@@ -1111,8 +1113,12 @@ fun SymbolDrawerManagerScreen(
                                                     break
                                                 }
                                                 change.consume()
-                                                dragTranslationYPx += change.position.y - change.previousPosition.y
+                                                // Derive translation from the original long-press
+                                                // anchor, not a sum of per-event deltas. Compose may
+                                                // coalesce or rebase previousPosition across pointer
+                                                // passes; the absolute local position remains stable.
                                                 pointerPosition = change.position
+                                                dragTranslationYPx = pointerPosition.y - dragStartPointerPosition.y
                                                 dragPointerPosition = pointerPosition
                                                 updateReorderTarget()
                                             }
@@ -1124,6 +1130,7 @@ fun SymbolDrawerManagerScreen(
                                         draggingSymbolId = null
                                         dragPointerPosition = Offset.Zero
                                         dragTouchOffset = Offset.Zero
+                                        dragStartPointerPosition = Offset.Zero
                                         if (releasedNormally && reordered != null &&
                                             reordered.map { it.id } != group.symbols.map { it.id }
                                         ) {
