@@ -117,6 +117,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -150,6 +152,7 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.rememberSymbolDrawerStat
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.rememberJsonDocumentPicker
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
@@ -157,6 +160,28 @@ import kotlin.math.abs
 internal val SymbolManagerDragTranslationYKey = SemanticsPropertyKey<Float>("SymbolManagerDragTranslationY")
 internal val SymbolManagerAutoScrollDistanceYKey = SemanticsPropertyKey<Float>("SymbolManagerAutoScrollDistanceY")
 internal val SymbolManagerAutoScrollElapsedSecondsKey = SemanticsPropertyKey<Float>("SymbolManagerAutoScrollElapsedSeconds")
+
+private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
+    down: PointerInputChange
+): PointerInputChange? {
+    var latestChange = down
+    val completedBeforeTimeout = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id }
+                ?: return@withTimeoutOrNull false
+            latestChange = change
+            if (!change.pressed ||
+                (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+            ) {
+                return@withTimeoutOrNull false
+            }
+        }
+    }
+    // A timeout means the pointer remained down and within touch slop for the
+    // complete long-press interval. A released/moved pointer returns false.
+    return if (completedBeforeTimeout == null) latestChange else null
+}
 
 /**
  * Compose-native symbol data manager. Persistence and JSON codecs remain in
@@ -938,14 +963,11 @@ fun SymbolDrawerManagerScreen(
                                             down.position.y <= bottom
                                     } ?: return@awaitEachGesture
                                     val symbolId = hitItem.key as? Long ?: return@awaitEachGesture
-                                    // This parent recognizer owns the drag handle. Observe the long-press
-                                    // in the Initial pass as well as the later drag stream:
-                                    // LazyGrid may consume the same DOWN in Main and would
-                                    // otherwise cancel the parent's long-press before it starts.
-                                    val longPress = awaitLongPressOrCancellation(
-                                        down.id,
-                                        pass = PointerEventPass.Initial
-                                    )
+                                    // This parent recognizer owns the drag handle. Observe the
+                                    // hold in Initial so LazyGrid cannot cancel it by consuming
+                                    // the DOWN in Main. The stock long-press helper only observes
+                                    // Main and is therefore not suitable for this parent-owned drag.
+                                    val longPress = awaitLongPressOnInitialPass(down)
                                         ?: return@awaitEachGesture
 
                                     var pointerPosition = longPress.position
