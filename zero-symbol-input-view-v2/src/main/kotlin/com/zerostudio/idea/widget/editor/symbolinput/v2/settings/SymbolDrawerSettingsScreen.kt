@@ -231,15 +231,13 @@ class SymbolDrawerSettingsScreen(
         // calculating the legal scroll range.
         content.doOnNextLayout {
             val target = activeScrollView ?: return@doOnNextLayout
-            // The content host's layout callback can run before the replacement
-            // ScrollView has completed its own child measurement on older View
-            // hierarchies. Defer the range calculation to that ScrollView's
-            // queue so its final laid-out child height is used.
-            target.doOnNextLayout {
-                // Restore after the replacement ScrollView has measured both
-                // its viewport and page child. A posted callback can run between
-                // parent reflow and the child's final layout, clamping to zero.
-                if (activeScrollView !== target) return@doOnNextLayout
+            // The parent layout callback runs as part of the same traversal that
+            // lays out the replacement ScrollView and its page. Post restoration
+            // until that traversal has completed; registering another
+            // doOnNextLayout here can miss the child's layout that already ran
+            // earlier in the parent traversal and leave the offset unrestored.
+            target.post {
+                if (activeScrollView !== target || !target.isAttachedToWindow) return@post
                 val pageHeight = target.getChildAt(0)?.height ?: 0
                 val maxScroll = (pageHeight - target.height).coerceAtLeast(0)
                 target.scrollTo(0, scrollY.coerceIn(0, maxScroll))
