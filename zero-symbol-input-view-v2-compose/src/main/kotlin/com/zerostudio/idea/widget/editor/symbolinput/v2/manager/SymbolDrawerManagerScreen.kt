@@ -1163,11 +1163,12 @@ fun SymbolDrawerManagerScreen(
                                 val draggedItemTranslationX = if (draggedItemLayoutOffset != null) {
                                     dragPointerPosition.x - draggedItemLayoutOffset.x - dragTouchOffset.x
                                 } else 0f
-                                val draggedItemTranslationY = if (draggedItemLayoutOffset != null) {
-                                    // Keep the source card under the pointer using the accumulated
-                                    // pointer delta, independent of LazyGrid's layout-coordinate
-                                    // origin. Compensate for content movement caused by edge scrolling:
-                                    // positive scrollBy moves the item up, so the layer must move down.
+                                val draggedItemTranslationY = if (isDraggedItem) {
+                                    // The card is already known to be the active dragged item.
+                                    // Do not gate its transform on layoutInfo.visibleItemsInfo:
+                                    // LazyGrid can transiently omit the item while it is being
+                                    // repositioned, which otherwise snaps the layer back to zero.
+                                    // Positive scrollBy moves content up, so compensate downward.
                                     dragTranslationYPx + edgeAutoScrollSignedDistancePx
                                 } else 0f
                                 Card(
