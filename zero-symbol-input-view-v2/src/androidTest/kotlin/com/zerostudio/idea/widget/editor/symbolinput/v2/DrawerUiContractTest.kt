@@ -489,6 +489,10 @@ class DrawerUiContractTest {
                 dragY,
                 SystemClock.uptimeMillis()
             )
+            // Let the injected UP reach the app window and allow the platform
+            // to finish the gesture/lifecycle transition before ActivityScenario
+            // tears down the host on Android 15.
+            instrumentation.waitForIdleSync()
             assertTrue(
                 "A real vertical touch drag must be intercepted by the drawer and expand it",
                 expandedAfterDrag
