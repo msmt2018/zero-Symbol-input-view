@@ -1124,27 +1124,29 @@ fun SymbolDrawerManagerScreen(
                                     symbolListState.layoutInfo.visibleItemsInfo
                                         .firstOrNull { it.key == symbol.id }?.offset
                                 } else null
+                                // Keep the semantic value present on every card. During an
+                                // active drag it reports the exact layer translation used to
+                                // render this card; outside a drag it is zero. Tests and
+                                // accessibility inspection must not depend on a conditional
+                                // semantics tree shape.
+                                val draggedItemTranslationX = if (draggedItemLayoutOffset != null) {
+                                    dragPointerPosition.x - draggedItemLayoutOffset.x - dragTouchOffset.x
+                                } else 0f
+                                val draggedItemTranslationY = if (draggedItemLayoutOffset != null) {
+                                    dragPointerPosition.y - draggedItemLayoutOffset.y - dragTouchOffset.y
+                                } else 0f
                                 Card(
                                     modifier = (if (draggingSymbolId == null) Modifier.animateItem() else Modifier)
                                         .testTag("symbol-manager-item-${symbol.id}")
                                         .zIndex(if (isDraggedItem) 1f else 0f)
                                         .semantics {
-                                            if (isDraggedItem && draggedItemLayoutOffset != null) {
-                                                this[SymbolManagerDragTranslationYKey] =
-                                                    dragPointerPosition.y -
-                                                        draggedItemLayoutOffset.y -
-                                                        dragTouchOffset.y
-                                            }
+                                            this[SymbolManagerDragTranslationYKey] = draggedItemTranslationY
                                         }
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
-                                            if (isDraggedItem && draggedItemLayoutOffset != null) {
-                                                translationX = dragPointerPosition.x -
-                                                    draggedItemLayoutOffset.x - dragTouchOffset.x
-                                                translationY = dragPointerPosition.y -
-                                                    draggedItemLayoutOffset.y - dragTouchOffset.y
-                                            }
+                                            translationX = draggedItemTranslationX
+                                            translationY = draggedItemTranslationY
                                             // Keep the actual LazyGrid item visible and move it with
                                             // the pointer. No floating preview or transparent source.
                                             alpha = 1f
