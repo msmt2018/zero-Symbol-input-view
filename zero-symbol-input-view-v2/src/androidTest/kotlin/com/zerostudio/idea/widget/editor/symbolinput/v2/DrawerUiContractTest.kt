@@ -45,6 +45,7 @@
 package com.zerostudio.idea.widget.editor.symbolinput.v2
 
 import android.os.Parcelable
+import android.os.SystemClock
 import android.util.SparseArray
 import android.view.View
 import android.view.MotionEvent
@@ -56,6 +57,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.lang.reflect.Modifier
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -106,6 +108,28 @@ class DrawerUiContractTest {
         SymbolGroup("one", "One", listOf(SymbolEntry(1L, "a", SymbolAction.InsertText("a")))),
         SymbolGroup("two", "Two", listOf(SymbolEntry(2L, "b", SymbolAction.InsertText("b"))))
     )
+
+    private fun injectPointer(
+        downTime: Long,
+        action: Int,
+        xOnScreen: Float,
+        yOnScreen: Float,
+        eventTime: Long
+    ) {
+        val event = MotionEvent.obtain(
+            downTime,
+            eventTime,
+            action,
+            xOnScreen,
+            yOnScreen,
+            0
+        )
+        try {
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
+        } finally {
+            event.recycle()
+        }
+    }
 
 
     @Test fun drawerSavedStateCreatorIsPublicForParcelReflection() {
@@ -418,52 +442,46 @@ class DrawerUiContractTest {
 
     @Test fun verticalTouchDragCanExpandTheBottomDrawer() {
         ActivityScenario.launch(DrawerTestHostActivity::class.java).use { scenario ->
-            var expandedAfterDrag = false
+            lateinit var drawer: SymbolDrawerView
             scenario.onActivity { activity ->
-                val drawer = SymbolDrawerView(activity)
+                drawer = SymbolDrawerView(activity)
                 activity.content.addView(drawer, FrameLayout.LayoutParams(-1, -1))
                 val symbols = (1L..80L).map { id ->
                     SymbolEntry(id, "s$id", SymbolAction.InsertText("s$id"))
                 }
                 drawer.submitGroups(listOf(SymbolGroup("many", "Many", symbols))) {
-                    val width = (420f * activity.resources.displayMetrics.density).toInt()
-                    val height = (640f * activity.resources.displayMetrics.density).toInt()
-                    drawer.measure(
-                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-                    )
-                    drawer.layout(0, 0, width, drawer.measuredHeight)
                     drawer.setExpanded(false, false)
-                    val downTime = android.os.SystemClock.uptimeMillis()
-                    fun send(action: Int, y: Float, offset: Long): Boolean {
-                        val event = MotionEvent.obtain(
-                            downTime,
-                            downTime + offset,
-                            action,
-                            width / 2f,
-                            y,
-                            0
-                        )
-                        return try {
-                            drawer.dispatchTouchEvent(event)
-                        } finally {
-                            event.recycle()
-                        }
-                    }
-                    val density = activity.resources.displayMetrics.density
-                    // Keep the synthetic pointer inside the measured drawer bounds.
-                    // This mirrors a real upward drag and avoids platform-specific
-                    // raw-coordinate offsets from negative local touch positions.
-                    val downY = height - 30f * density
-                    val dragY = (downY - 320f * density).coerceAtLeast(1f)
-                    send(MotionEvent.ACTION_DOWN, downY, 0)
-                    send(MotionEvent.ACTION_MOVE, dragY, 120)
-                    expandedAfterDrag = drawer.isExpanded()
-                    send(MotionEvent.ACTION_UP, dragY, 160)
                 }
             }
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.waitForIdleSync()
+            val location = IntArray(2)
+            var width = 0
+            var height = 0
+            scenario.onActivity {
+                drawer.getLocationOnScreen(location)
+                width = drawer.width
+                height = drawer.height
+            }
+            assertTrue("The attached drawer must have a laid-out touch surface", width > 0 && height > 0)
+            val density = drawer.resources.displayMetrics.density
+            val downX = location[0] + width / 2f
+            val downY = location[1] + height - 30f * density
+            val dragY = (downY - 320f * density).coerceAtLeast(location[1] + 1f)
+            val downTime = SystemClock.uptimeMillis()
+            injectPointer(downTime, MotionEvent.ACTION_DOWN, downX, downY, downTime)
+            injectPointer(downTime, MotionEvent.ACTION_MOVE, downX, dragY, SystemClock.uptimeMillis())
+            var expandedAfterDrag = false
+            scenario.onActivity { expandedAfterDrag = drawer.isExpanded() }
+            injectPointer(
+                downTime,
+                MotionEvent.ACTION_UP,
+                downX,
+                dragY,
+                SystemClock.uptimeMillis()
+            )
             assertTrue(
-                "A vertical drag must be intercepted by the drawer and expand it",
+                "A real vertical touch drag must be intercepted by the drawer and expand it",
                 expandedAfterDrag
             )
         }
@@ -474,54 +492,42 @@ class DrawerUiContractTest {
             val changed = CountDownLatch(1)
             var pageCount = 0
             var selectedPage = -1
+            lateinit var drawer: SymbolDrawerView
+            lateinit var pager: ViewPager2
             scenario.onActivity { activity ->
-                val drawer = SymbolDrawerView(activity)
+                drawer = SymbolDrawerView(activity)
                 activity.content.addView(drawer, FrameLayout.LayoutParams(-1, -1))
                 drawer.onGroupChangedListener = { index, _ ->
                     selectedPage = index
                     if (index == 1) changed.countDown()
                 }
-                drawer.submitGroups(sample()) {
-                    val width = (420f * activity.resources.displayMetrics.density).toInt()
-                    val height = (480f * activity.resources.displayMetrics.density).toInt()
-                    drawer.measure(
-                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-                    )
-                    drawer.layout(0, 0, width, drawer.measuredHeight)
-                    drawer.setExpanded(true, false)
-                    drawer.measure(
-                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-                    )
-                    drawer.layout(0, 0, width, drawer.measuredHeight)
-                    val pager = find(drawer) { it is ViewPager2 } as ViewPager2
-                    pageCount = pager.adapter?.itemCount ?: 0
-                    check(pager.isUserInputEnabled) { "Horizontal group paging must remain enabled" }
-                    val y = (pager.top + pager.height / 2f).coerceAtLeast(1f)
-                    val downTime = android.os.SystemClock.uptimeMillis()
-                    fun send(action: Int, x: Float, offset: Long) {
-                        val event = MotionEvent.obtain(
-                            downTime,
-                            downTime + offset,
-                            action,
-                            x,
-                            y,
-                            0
-                        )
-                        try {
-                            drawer.dispatchTouchEvent(event)
-                        } finally {
-                            event.recycle()
-                        }
-                    }
-                    send(MotionEvent.ACTION_DOWN, width * 0.88f, 0)
-                    send(MotionEvent.ACTION_MOVE, width * 0.62f, 70)
-                    send(MotionEvent.ACTION_MOVE, width * 0.34f, 140)
-                    send(MotionEvent.ACTION_MOVE, width * 0.12f, 210)
-                    send(MotionEvent.ACTION_UP, width * 0.12f, 240)
-                }
+                drawer.submitGroups(sample()) { drawer.setExpanded(true, false) }
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            val location = IntArray(2)
+            var pagerWidth = 0
+            var pagerHeight = 0
+            scenario.onActivity {
+                pager = find(drawer) { it is ViewPager2 } as ViewPager2
+                pageCount = pager.adapter?.itemCount ?: 0
+                check(pager.isUserInputEnabled) { "Horizontal group paging must remain enabled" }
+                pager.getLocationOnScreen(location)
+                pagerWidth = pager.width
+                pagerHeight = pager.height
+            }
+            assertTrue("The attached pager must have a laid-out touch surface", pagerWidth > 0 && pagerHeight > 0)
+            val xStart = location[0] + pagerWidth * 0.88f
+            val xOne = location[0] + pagerWidth * 0.62f
+            val xTwo = location[0] + pagerWidth * 0.34f
+            val xEnd = location[0] + pagerWidth * 0.12f
+            val y = location[1] + pagerHeight / 2f
+            val downTime = SystemClock.uptimeMillis()
+            injectPointer(downTime, MotionEvent.ACTION_DOWN, xStart, y, downTime)
+            injectPointer(downTime, MotionEvent.ACTION_MOVE, xOne, y, SystemClock.uptimeMillis())
+            injectPointer(downTime, MotionEvent.ACTION_MOVE, xTwo, y, SystemClock.uptimeMillis())
+            injectPointer(downTime, MotionEvent.ACTION_MOVE, xEnd, y, SystemClock.uptimeMillis())
+            injectPointer(downTime, MotionEvent.ACTION_UP, xEnd, y, SystemClock.uptimeMillis())
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             assertTrue(
                 "A real horizontal touch swipe must advance to the next symbol group page",
                 changed.await(5, TimeUnit.SECONDS)
@@ -767,6 +773,9 @@ class DrawerUiContractTest {
                 layoutAt(500)
                 layoutAt(500)
             }
+            // Allow the replacement ScrollView's deferred layout callback to run
+            // before inspecting the restored offset.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.onActivity {
                 val tabs = find(screen) { it is TabLayout } as TabLayout
                 assertEquals(1, tabs.selectedTabPosition)
