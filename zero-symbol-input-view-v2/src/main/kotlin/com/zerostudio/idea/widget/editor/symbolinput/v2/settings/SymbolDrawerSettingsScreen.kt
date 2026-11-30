@@ -162,7 +162,13 @@ class SymbolDrawerSettingsScreen(
         if (metricsChanged && !spacingReflowInProgress && content.childCount > 0) {
             spacingReflowInProgress = true
             val previousScroll = activeScrollView?.scrollY ?: 0
+            // Preserve the old page's measured content extent across width-class
+            // reflow. A narrower viewport can otherwise rebuild a page whose
+            // WRAP_CONTENT child is temporarily measured only to the viewport
+            // height, collapsing the scroll range and clamping the saved offset.
+            val previousPageHeight = activeScrollView?.getChildAt(0)?.height ?: 0
             render()
+            activeScrollView?.getChildAt(0)?.minimumHeight = previousPageHeight
             restoreActiveScrollPosition(previousScroll)
             spacingReflowInProgress = false
         }
