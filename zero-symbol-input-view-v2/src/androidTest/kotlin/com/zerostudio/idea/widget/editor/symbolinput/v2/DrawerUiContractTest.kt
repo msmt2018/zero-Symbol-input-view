@@ -794,8 +794,19 @@ class DrawerUiContractTest {
                 val restoredRange = (restoredPage.measuredHeight - restoredScroll.height).coerceAtLeast(0)
                 // Width-class reflow may reduce the page's total height. Keep the
                 // absolute offset when possible, otherwise clamp to the new range.
+                assertTrue(
+                    "The resized layout page must retain a scroll range: previousScroll=$previousScroll, " +
+                        "pageHeight=${restoredPage.height}, measuredPageHeight=${restoredPage.measuredHeight}, " +
+                        "viewportHeight=${restoredScroll.height}, range=$restoredRange, " +
+                        "scrollY=${restoredScroll.scrollY}, attached=${restoredScroll.isAttachedToWindow}",
+                    restoredRange > 0
+                )
                 assertEquals(minOf(previousScroll, restoredRange), restoredScroll.scrollY)
-                assertTrue("Reflow must not reset a still-scrollable page to its top", restoredScroll.scrollY > 0)
+                assertTrue(
+                    "Reflow must not reset a still-scrollable page to its top: previousScroll=$previousScroll, " +
+                        "range=$restoredRange, scrollY=${restoredScroll.scrollY}",
+                    restoredScroll.scrollY > 0
+                )
             }
         }
     }
