@@ -938,7 +938,14 @@ fun SymbolDrawerManagerScreen(
                                             down.position.y <= bottom
                                     } ?: return@awaitEachGesture
                                     val symbolId = hitItem.key as? Long ?: return@awaitEachGesture
-                                    val longPress = awaitLongPressOrCancellation(down.id)
+                                    // This parent recognizer owns the drag handle. Observe the long-press
+                                    // in the Initial pass as well as the later drag stream:
+                                    // LazyGrid may consume the same DOWN in Main and would
+                                    // otherwise cancel the parent's long-press before it starts.
+                                    val longPress = awaitLongPressOrCancellation(
+                                        down.id,
+                                        pass = PointerEventPass.Initial
+                                    )
                                         ?: return@awaitEachGesture
 
                                     var pointerPosition = longPress.position
