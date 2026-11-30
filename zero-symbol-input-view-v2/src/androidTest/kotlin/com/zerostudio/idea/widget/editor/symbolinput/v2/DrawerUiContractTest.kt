@@ -443,6 +443,7 @@ class DrawerUiContractTest {
     @Test fun verticalTouchDragCanExpandTheBottomDrawer() {
         ActivityScenario.launch(DrawerTestHostActivity::class.java).use { scenario ->
             lateinit var drawer: SymbolDrawerView
+            val groupsCommitted = CountDownLatch(1)
             scenario.onActivity { activity ->
                 drawer = SymbolDrawerView(activity)
                 activity.content.addView(drawer, FrameLayout.LayoutParams(-1, -1))
@@ -451,8 +452,10 @@ class DrawerUiContractTest {
                 }
                 drawer.submitGroups(listOf(SymbolGroup("many", "Many", symbols))) {
                     drawer.setExpanded(false, false)
+                    groupsCommitted.countDown()
                 }
             }
+            assertTrue("The symbol group list must commit before touch injection", groupsCommitted.await(5, TimeUnit.SECONDS))
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             instrumentation.waitForIdleSync()
             val location = IntArray(2)
@@ -494,6 +497,7 @@ class DrawerUiContractTest {
             var selectedPage = -1
             lateinit var drawer: SymbolDrawerView
             lateinit var pager: ViewPager2
+            val groupsCommitted = CountDownLatch(1)
             scenario.onActivity { activity ->
                 drawer = SymbolDrawerView(activity)
                 activity.content.addView(drawer, FrameLayout.LayoutParams(-1, -1))
@@ -501,8 +505,12 @@ class DrawerUiContractTest {
                     selectedPage = index
                     if (index == 1) changed.countDown()
                 }
-                drawer.submitGroups(sample()) { drawer.setExpanded(true, false) }
+                drawer.submitGroups(sample()) {
+                    drawer.setExpanded(true, false)
+                    groupsCommitted.countDown()
+                }
             }
+            assertTrue("The symbol group pages must commit before swipe injection", groupsCommitted.await(5, TimeUnit.SECONDS))
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             val location = IntArray(2)
             var pagerWidth = 0
