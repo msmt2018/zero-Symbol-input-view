@@ -241,7 +241,6 @@ fun SymbolDrawerManagerScreen(
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
     var dragPointerPosition by remember { mutableStateOf(Offset.Zero) }
     var dragTouchOffset by remember { mutableStateOf(Offset.Zero) }
-    var dragStartPointerPosition by remember { mutableStateOf(Offset.Zero) }
     var dragTranslationYPx by remember { mutableStateOf(0f) }
     var edgeAutoScrollDistancePx by remember { mutableStateOf(0f) }
     var edgeAutoScrollSignedDistancePx by remember { mutableStateOf(0f) }
@@ -972,7 +971,10 @@ fun SymbolDrawerManagerScreen(
                                         ?: return@awaitEachGesture
 
                                     var pointerPosition = longPress.position
-                                    dragStartPointerPosition = pointerPosition
+                                    // Keep the pointer anchor local to this gesture coroutine.
+                                    // It and every subsequent change.position are reported in
+                                    // this pointerInput node's coordinate space.
+                                    val dragStartPointerPosition = pointerPosition
                                     dragPointerPosition = pointerPosition
                                     dragTranslationYPx = 0f
                                     dragTouchOffset = pointerPosition - Offset(
@@ -1130,7 +1132,6 @@ fun SymbolDrawerManagerScreen(
                                         draggingSymbolId = null
                                         dragPointerPosition = Offset.Zero
                                         dragTouchOffset = Offset.Zero
-                                        dragStartPointerPosition = Offset.Zero
                                         if (releasedNormally && reordered != null &&
                                             reordered.map { it.id } != group.symbols.map { it.id }
                                         ) {
@@ -1188,10 +1189,16 @@ fun SymbolDrawerManagerScreen(
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
-                                            translationX = draggedItemTranslationX
-                                            translationY = draggedItemTranslationY
-                                            // Keep the actual LazyGrid item visible and move it with
-                                            // the pointer. No floating preview or transparent source.
+                                            translationX = if (draggingSymbolId == symbol.id && draggedItemLayoutOffset != null) {
+                                                dragPointerPosition.x - draggedItemLayoutOffset.x - dragTouchOffset.x
+                                            } else 0f
+                                            // Read the live drag state inside the layer block. This
+                                            // keeps the rendered card transform synchronized with
+                                            // pointer input at frame cadence, including 1px moves,
+                                            // without waiting for an intermediate composition value.
+                                            translationY = if (draggingSymbolId == symbol.id) {
+                                                dragTranslationYPx + edgeAutoScrollSignedDistancePx
+                                            } else 0f
                                             alpha = 1f
                                             shadowElevation = if (isDraggedItem) 10.dp.toPx() else 0f
                                         }
