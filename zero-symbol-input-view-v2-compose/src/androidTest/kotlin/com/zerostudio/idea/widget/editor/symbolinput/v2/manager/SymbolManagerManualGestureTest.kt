@@ -53,10 +53,13 @@ class SymbolManagerManualGestureTest {
         // first, then verify the dragged card exposes the same rendered offset.
         compose.waitUntil(timeoutMillis = 1_000) {
             runCatching {
-                abs(grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey] - expectedPx) <= 0.01f
+                val samples = grid.fetchSemanticsNode()
+                    .config[SymbolManagerDragTranslationSamplesKey]
+                samples.isNotEmpty() && abs((samples.lastOrNull() ?: 0f) - expectedPx) <= 0.01f
             }.getOrDefault(false)
         }
-        val pointerTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+        val pointerTranslation = grid.fetchSemanticsNode()
+            .config[SymbolManagerDragTranslationSamplesKey].last()
         val itemTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
         assertTrue(
             "Dragged card transform diverged from pointer state: card=$itemTranslation px pointer=$pointerTranslation px",
@@ -262,9 +265,8 @@ class SymbolManagerManualGestureTest {
             val scrollBefore = lazyGrid.fetchSemanticsNode()
                 .config[SemanticsProperties.VerticalScrollAxisRange].value()
 
-            // Keep one physical pointer stream for the entire drag. Each
-            // performTouchInput block releases its pointers on exit, so splitting
-            // DOWN and MOVE across blocks would test unrelated gestures.
+            // Keep one physical pointer stream for the entire drag and release it
+            // explicitly before beginning the next speed scenario.
             grid.performTouchInput {
                 down(localStart)
                 advanceEventTime(700)
