@@ -38,6 +38,8 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Google-hosted Maven Central mirror avoids shared-runner HTTP 429 throttling.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         // Prefer the configured Maven mirror before Central to avoid shared-runner
         // HTTP 429 throttling for Kotlin/Gradle transitive artifacts.
         maven("https://maven.aliyun.com/nexus/content/groups/public/")
