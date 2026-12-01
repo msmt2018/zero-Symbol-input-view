@@ -165,9 +165,13 @@ class SymbolManagerManualGestureTest {
 
             moveBy(Offset(0f, 1f))
             advanceEventTime(32)
+            // End the injected pointer stream explicitly. Leaving the block
+            // with a pressed pointer cancels the gesture before the drag
+            // coroutine can publish its final pointer-derived semantics.
+            up()
         }
-        // Publish pointer state and recompose before polling semantics. Waiting
-        // inside performTouchInput blocks the UI event/frame work being tested.
+        // Read the published samples only after the input transaction has
+        // completed so Compose can process the pointer event and recompose.
         val movedTranslation = awaitDragTranslation(grid, firstNode, 1f)
         assertTrue(
             "The dragged item's transform must track a one-physical-pixel pointer movement; actual=${movedTranslation}px expected=1px",
