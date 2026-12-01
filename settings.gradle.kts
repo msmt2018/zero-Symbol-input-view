@@ -38,7 +38,10 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Prefer the configured Maven mirror before Central to avoid shared-runner
+        // HTTP 429 throttling for Kotlin/Gradle transitive artifacts.
         maven("https://maven.aliyun.com/nexus/content/groups/public/")
+        maven("https://maven.aliyun.com/repository/public")
         mavenCentral()
         maven("https://repo.eclipse.org/content/groups/releases/") {
             content { includeGroupByRegex("org\\.eclipse(\\..*)?") }
