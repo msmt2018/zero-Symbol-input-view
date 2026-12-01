@@ -295,17 +295,17 @@ jobs:
 
       - name: Enforce Compose source, core-state, artifact, and runtime dependency boundaries
         run: >-
-          ./gradlew
+          bash scripts/gradle-retry.sh
           :zero-symbol-input-view-v2-compose:verifyComposeUiBoundary
           :zero-symbol-input-view-v2-compose:verifyCoreStateEngineBoundary
           :zero-symbol-input-view-v2-compose:verifyComposeArtifactBoundary
           :zero-symbol-input-view-v2-compose:verifyComposeResolvedDependencyBoundary
 
       - name: Build Compose V2 debug and release variants
-        run: ./gradlew :zero-symbol-input-view-v2-compose:assembleDebug :zero-symbol-input-view-v2-compose:assembleRelease
+        run: bash scripts/gradle-retry.sh :zero-symbol-input-view-v2-compose:assembleDebug :zero-symbol-input-view-v2-compose:assembleRelease
 
       - name: Run Compose V2 unit tests
-        run: ./gradlew :zero-symbol-input-view-v2-compose:testDebugUnitTest
+        run: bash scripts/gradle-retry.sh :zero-symbol-input-view-v2-compose:testDebugUnitTest
 
       - name: Upload Compose V2 unit test diagnostics
         if: always()
@@ -319,7 +319,7 @@ jobs:
             zero-symbol-input-view-v2-compose/build/reports/problems/**
 
       - name: Compile Compose V2 instrumentation tests
-        run: ./gradlew :zero-symbol-input-view-v2-compose:assembleDebugAndroidTest
+        run: bash scripts/gradle-retry.sh :zero-symbol-input-view-v2-compose:assembleDebugAndroidTest
 
   compose-library-instrumentation:
     name: Compose V2 runtime instrumentation - Android 35
