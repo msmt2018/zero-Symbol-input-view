@@ -1127,11 +1127,14 @@ fun SymbolDrawerManagerScreen(
                                             var pendingDragChange = longPressRecognition.pendingChange
                                             while (true) {
                                                 val change: PointerInputChange
+                                                val eventType: PointerEventType
                                                 if (pendingDragChange != null) {
                                                     change = pendingDragChange
                                                     pendingDragChange = null
+                                                    eventType = PointerEventType.Move
                                                 } else {
                                                     val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                    eventType = event.type
                                                     change = event.changes.firstOrNull { it.id == longPress.id }
                                                         ?: continue
                                                 }
@@ -1142,7 +1145,7 @@ fun SymbolDrawerManagerScreen(
                                                     // changedToUp() is true for a physical release, but
                                                     // false for the pre-consumed cancellation transition.
                                                     val isNormalRelease =
-                                                        event.type == PointerEventType.Release && change.changedToUp()
+                                                        eventType == PointerEventType.Release && change.changedToUp()
                                                     change.consume()
                                                     if (isNormalRelease) {
                                                         pointerPosition = change.position
