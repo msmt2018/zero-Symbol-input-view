@@ -46,6 +46,7 @@
 package com.zerostudio.idea.widget.editor.symbolinput.v2.manager
 
 import android.net.Uri
+import android.util.Log
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -169,6 +170,7 @@ private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
 ): LongPressRecognition? {
     var latestChange = down
     val timeoutMillis = viewConfiguration.longPressTimeoutMillis
+    Log.d("SymbolManagerDrag", "down id=${down.id} uptime=${down.uptimeMillis} position=${down.position} timeout=${timeoutMillis}")
 
     // Do not wrap awaitPointerEvent in withTimeoutOrNull here. Cancelling an
     // in-flight pointer-event await at the timeout boundary can consume/drop
@@ -179,20 +181,28 @@ private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-        if (!change.pressed) return null
+        if (!change.pressed) {
+            Log.d("SymbolManagerDrag", "released before recognition id=${change.id} uptime=${change.uptimeMillis}")
+            return null
+        }
 
         val elapsedMillis = change.uptimeMillis - down.uptimeMillis
         val movedBeyondSlop =
             (change.position - down.position).getDistance() > viewConfiguration.touchSlop
 
+        Log.d("SymbolManagerDrag", "event type=${event.type} id=${change.id} uptime=${change.uptimeMillis} elapsed=${elapsedMillis} position=${change.position} latest=${latestChange.position} slop=${movedBeyondSlop}")
         if (elapsedMillis >= timeoutMillis) {
             val pending = change.takeIf { it.position != latestChange.position }
+            Log.d("SymbolManagerDrag", "recognized anchor=${latestChange.position} pending=${pending?.position}")
             return LongPressRecognition(
                 anchor = latestChange,
                 pendingChange = pending
             )
         }
-        if (movedBeyondSlop) return null
+        if (movedBeyondSlop) {
+            Log.d("SymbolManagerDrag", "cancelled by touch slop")
+            return null
+        }
         latestChange = change
     }
 }
