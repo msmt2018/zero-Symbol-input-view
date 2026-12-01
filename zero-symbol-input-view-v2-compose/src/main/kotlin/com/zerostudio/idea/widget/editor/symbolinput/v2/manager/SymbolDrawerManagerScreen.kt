@@ -151,7 +151,6 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.rememberSymbolDrawerStat
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.rememberJsonDocumentPicker
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
@@ -169,46 +168,32 @@ private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
     down: PointerInputChange
 ): LongPressRecognition? {
     var latestChange = down
-    var cancelled = false
     val timeoutMillis = viewConfiguration.longPressTimeoutMillis
-    val recognition = withTimeoutOrNull(timeoutMillis) {
-        while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-            if (!change.pressed) {
-                cancelled = true
-                return@withTimeoutOrNull null
-            }
 
-            val elapsedMillis = change.uptimeMillis - down.uptimeMillis
-            val movedBeyondSlop =
-                (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+    // Do not wrap awaitPointerEvent in withTimeoutOrNull here. Cancelling an
+    // in-flight pointer-event await at the timeout boundary can consume/drop
+    // the very MOVE event that should start the drag. Instead, evaluate the
+    // event's monotonic uptime when the next event arrives. A stationary hold
+    // needs no drag state until movement begins; an UP without movement simply
+    // ends the gesture.
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+        if (!change.pressed) return null
 
-            // Test-injected pointer events can advance event time faster than the
-            // coroutine timeout clock. Honor the event's uptime as well, and
-            // preserve a movement that arrived after the long-press deadline so
-            // the drag loop does not silently use it as the new anchor.
-            if (elapsedMillis >= timeoutMillis) {
-                val pending = change.takeIf { it.position != latestChange.position }
-                return@withTimeoutOrNull LongPressRecognition(
-                    anchor = latestChange,
-                    pendingChange = pending
-                )
-            }
-            if (movedBeyondSlop) {
-                cancelled = true
-                return@withTimeoutOrNull null
-            }
-            latestChange = change
+        val elapsedMillis = change.uptimeMillis - down.uptimeMillis
+        val movedBeyondSlop =
+            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+
+        if (elapsedMillis >= timeoutMillis) {
+            val pending = change.takeIf { it.position != latestChange.position }
+            return LongPressRecognition(
+                anchor = latestChange,
+                pendingChange = pending
+            )
         }
-        @Suppress("UNREACHABLE_CODE")
-        null
-    }
-
-    return when {
-        cancelled -> null
-        recognition != null -> recognition
-        else -> LongPressRecognition(anchor = latestChange, pendingChange = null)
+        if (movedBeyondSlop) return null
+        latestChange = change
     }
 }
 
