@@ -1128,13 +1128,13 @@ fun SymbolDrawerManagerScreen(
                                                     change = pendingDragChange
                                                     pendingDragChange = null
                                                     eventType = PointerEventType.Move
-                                                    Log.d("SymbolManagerDrag", "consume pending id=\${change.id} pressed=\${change.pressed} position=\${change.position} anchor=\${dragStartPointerPosition}")
+                                                    Log.d("SymbolManagerDrag", "consume pending id=${change.id} pressed=${change.pressed} position=${change.position} anchor=${dragStartPointerPosition}")
                                                 } else {
                                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                                     eventType = event.type
                                                     change = event.changes.firstOrNull { it.id == longPress.id }
                                                         ?: continue
-                                                    Log.d("SymbolManagerDrag", "drag event type=\$eventType id=\${change.id} pressed=\${change.pressed} position=\${change.position} consumed=\${change.isConsumed}")
+                                                    Log.d("SymbolManagerDrag", "drag event type=$eventType id=${change.id} pressed=${change.pressed} position=${change.position} consumed=${change.isConsumed}")
                                                 }
                                                 if (!change.pressed) {
                                                     // Compose dispatches cancellation as a synthetic up
@@ -1161,7 +1161,7 @@ fun SymbolDrawerManagerScreen(
                                                 pointerPosition = change.position
                                                 dragTranslationYPx = pointerPosition.y - dragStartPointerPosition.y
                                                 dragPointerPosition = pointerPosition
-                                                Log.d("SymbolManagerDrag", "translation=\${dragTranslationYPx} pointer=\${pointerPosition} anchor=\${dragStartPointerPosition}")
+                                                Log.d("SymbolManagerDrag", "translation=${dragTranslationYPx} pointer=${pointerPosition} anchor=${dragStartPointerPosition}")
                                                 updateReorderTarget()
                                             }
                                             edgeScrollJob.cancel()
