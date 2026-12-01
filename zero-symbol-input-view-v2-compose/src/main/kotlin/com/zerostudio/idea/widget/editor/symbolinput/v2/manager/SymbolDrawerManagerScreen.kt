@@ -120,7 +120,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.widget.editor.symbolinput.v2.compose.R
 import com.zerostudio.idea.widget.editor.symbolinput.v2.adaptive.AdaptiveContentLayoutResolver
@@ -956,8 +956,8 @@ fun SymbolDrawerManagerScreen(
                     } else {
                         Box(
                             Modifier.fillMaxWidth().weight(1f)
-                                .testTag("symbol-manager-grid-${group.id}")
                                 .semantics {
+                                    testTag = "symbol-manager-grid-${group.id}"
                                     // Keep semantics available even when reordering temporarily moves
                                     // the dragged item outside LazyGrid's visible item window.
                                     this[SymbolManagerDragTranslationYKey] = dragTranslationYPx
@@ -1221,9 +1221,9 @@ fun SymbolDrawerManagerScreen(
                                 } else 0f
                                 Card(
                                     modifier = (if (draggingSymbolId == null) Modifier.animateItem() else Modifier)
-                                        .testTag("symbol-manager-item-${symbol.id}")
                                         .zIndex(if (isDraggedItem) 1f else 0f)
                                         .semantics {
+                                            testTag = "symbol-manager-item-${symbol.id}"
                                             this[SymbolManagerDragTranslationYKey] = draggedItemTranslationY
                                         }
                                         .graphicsLayer {
