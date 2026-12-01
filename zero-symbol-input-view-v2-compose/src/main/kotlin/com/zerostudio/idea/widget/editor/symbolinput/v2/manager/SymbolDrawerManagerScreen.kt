@@ -1010,6 +1010,7 @@ fun SymbolDrawerManagerScreen(
                                         hitItem.offset.y.toFloat()
                                     )
                                     longPress.consume()
+                                    Log.d("SymbolManagerDrag", "drag initialized id=$symbolId anchor=$dragStartPointerPosition pending=${longPressRecognition.pendingChange?.position}")
                                     dragWorkingGroupId = group.id
                                     // The drag is only enabled for the unfiltered ALL view.
                                     // Seed from the exact list currently supplied to LazyGrid.
