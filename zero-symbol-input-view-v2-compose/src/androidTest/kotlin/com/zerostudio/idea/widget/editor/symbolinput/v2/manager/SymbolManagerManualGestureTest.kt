@@ -110,17 +110,15 @@ class SymbolManagerManualGestureTest {
             y = firstItem.center.y - gridBounds.top
         )
 
-        // Keep the pointer down across two injection blocks so the assertion
-        // observes the active long-press drag, not only the idle screen.
+        // Keep DOWN, long-press, and release in one injection transaction. The
+        // test API terminates an unfinished pointer stream when its block exits.
         grid.performTouchInput {
             down(start)
             advanceEventTime(700)
-        }
-        // Do not wait for global idleness while a drag is active: the edge-scroll
-        // frame loop intentionally remains alive until the pointer is released.
-        assertEquals(0, compose.onAllNodesWithTag("symbol-manager-drag-preview").fetchSemanticsNodes().size)
-
-        grid.performTouchInput {
+            assertEquals(
+                0,
+                compose.onAllNodesWithTag("symbol-manager-drag-preview").fetchSemanticsNodes().size
+            )
             moveBy(Offset(0f, with(compose.density) { 24.dp.toPx() }))
             advanceEventTime(100)
             up()
@@ -151,32 +149,28 @@ class SymbolManagerManualGestureTest {
         grid.performTouchInput {
             down(start)
             advanceEventTime(700)
-        }
 
-        val anchoredBounds = firstNode.fetchSemanticsNode().boundsInRoot
-        assertTrue(
-            "The first item must not jump when long-press drag starts; left delta=${anchoredBounds.left - initialBounds.left}px",
-            abs(anchoredBounds.left - initialBounds.left) <= tolerancePx
-        )
-        assertTrue(
-            "The first item must preserve the exact long-press anchor; top delta=${anchoredBounds.top - initialBounds.top}px",
-            abs(anchoredBounds.top - initialBounds.top) <= tolerancePx
-        )
+            val anchoredBounds = firstNode.fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "The first item must not jump when long-press drag starts; left delta=${anchoredBounds.left - initialBounds.left}px",
+                abs(anchoredBounds.left - initialBounds.left) <= tolerancePx
+            )
+            assertTrue(
+                "The first item must preserve the exact long-press anchor; top delta=${anchoredBounds.top - initialBounds.top}px",
+                abs(anchoredBounds.top - initialBounds.top) <= tolerancePx
+            )
 
-        // UI motion events are quantized to physical pixels. Verify the smallest
-        // representable movement and inspect the dragged card's actual transform.
-        val tinyMovePx = 1f
-        grid.performTouchInput {
-            moveBy(Offset(0f, tinyMovePx))
+            // Keep the pointer stream alive while waiting for the state produced
+            // by this physical-pixel movement.
+            moveBy(Offset(0f, 1f))
             advanceEventTime(32)
+            val movedTranslation = awaitDragTranslation(grid, firstNode, 1f)
+            assertTrue(
+                "The dragged item's transform must track a one-physical-pixel pointer movement; actual=${movedTranslation}px expected=1px",
+                abs(movedTranslation - 1f) <= 0.01f
+            )
+            up()
         }
-        val movedTranslation = awaitDragTranslation(grid, firstNode, tinyMovePx)
-        assertTrue(
-            "The dragged item's transform must track a one-physical-pixel pointer movement; actual=${movedTranslation}px expected=$tinyMovePx px",
-            abs(movedTranslation - tinyMovePx) <= 0.01f
-        )
-
-        grid.performTouchInput { up() }
         compose.waitForIdle()
     }
 
@@ -209,26 +203,24 @@ class SymbolManagerManualGestureTest {
                 grid.performTouchInput {
                     down(localStart)
                     advanceEventTime(700)
-                }
-                val afterLongPress = item.fetchSemanticsNode().boundsInRoot
-                assertTrue(
-                    "Long-press anchor jumped at handle fraction=$anchorFraction, delta=$deltaPx physical px; dx=${afterLongPress.left - before.left}px dy=${afterLongPress.top - before.top}px",
-                    abs(afterLongPress.left - before.left) <= tolerancePx &&
-                        abs(afterLongPress.top - before.top) <= tolerancePx
-                )
+                    val afterLongPress = item.fetchSemanticsNode().boundsInRoot
+                    assertTrue(
+                        "Long-press anchor jumped at handle fraction=$anchorFraction, delta=$deltaPx physical px; dx=${afterLongPress.left - before.left}px dy=${afterLongPress.top - before.top}px",
+                        abs(afterLongPress.left - before.left) <= tolerancePx &&
+                            abs(afterLongPress.top - before.top) <= tolerancePx
+                    )
 
-                if (step > 0) {
-                    grid.performTouchInput {
+                    if (step > 0) {
                         moveBy(Offset(0f, deltaPx))
                         advanceEventTime(32)
+                        val actualTranslation = awaitDragTranslation(grid, item, deltaPx)
+                        assertTrue(
+                            "Dragged item did not track delta=$deltaPx physical px at handle fraction=$anchorFraction; actual=$actualTranslation px expected=$deltaPx px",
+                            abs(actualTranslation - deltaPx) <= 0.01f
+                        )
                     }
-                    val actualTranslation = awaitDragTranslation(grid, item, deltaPx)
-                    assertTrue(
-                        "Dragged item did not track delta=$deltaPx physical px at handle fraction=$anchorFraction; actual=$actualTranslation px expected=$deltaPx px",
-                        abs(actualTranslation - deltaPx) <= 0.01f
-                    )
+                    up()
                 }
-                grid.performTouchInput { up() }
                 compose.waitForIdle()
             }
         }
@@ -248,10 +240,6 @@ class SymbolManagerManualGestureTest {
         val item = compose.onNodeWithTag("symbol-manager-item-5")
         val gridBounds = grid.fetchSemanticsNode().boundsInRoot
         val initialBounds = item.fetchSemanticsNode().boundsInRoot
-        val start = Offset(
-            x = initialBounds.right - gridBounds.left - with(compose.density) { 24.dp.toPx() },
-            y = initialBounds.center.y - gridBounds.top
-        )
         val speeds = listOf(
             "extremely-slow" to 1_000L,
             "very-slow" to 500L,
@@ -271,28 +259,25 @@ class SymbolManagerManualGestureTest {
             )
             val scrollBefore = lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
                 .value()
-
             grid.performTouchInput {
                 down(localStart)
                 advanceEventTime(700)
-            }
-            var previousTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
-            repeat(10) {
-                val deltaPx = 1f // one representable physical pixel
-                grid.performTouchInput {
+                var previousTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+                repeat(10) {
+                    val deltaPx = 1f
                     moveBy(Offset(0f, deltaPx))
                     advanceEventTime(intervalMs)
+                    val currentTranslation = awaitDragTranslation(grid, item, previousTranslation + deltaPx)
+                    val actualDelta = currentTranslation - previousTranslation
+                    assertTrue(
+                        "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
+                        abs(actualDelta - deltaPx) <= 0.01f
+                    )
+                    previousTranslation = currentTranslation
                 }
-                val currentTranslation = awaitDragTranslation(grid, item, previousTranslation + deltaPx)
-                val actualDelta = currentTranslation - previousTranslation
-                assertTrue(
-                    "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
-                    abs(actualDelta - deltaPx) <= 0.01f
-                )
-                previousTranslation = currentTranslation
+                up()
             }
 
-            grid.performTouchInput { up() }
             compose.waitForIdle()
             val scrollAfter = lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
                 .value()
