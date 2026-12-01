@@ -1126,12 +1126,15 @@ fun SymbolDrawerManagerScreen(
                                             // or child controls can claim the gesture.
                                             var pendingDragChange = longPressRecognition.pendingChange
                                             while (true) {
-                                                val change = pendingDragChange ?: run {
+                                                val change: PointerInputChange
+                                                if (pendingDragChange != null) {
+                                                    change = pendingDragChange
+                                                    pendingDragChange = null
+                                                } else {
                                                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                                                    event.changes.firstOrNull { it.id == longPress.id }
+                                                    change = event.changes.firstOrNull { it.id == longPress.id }
                                                         ?: continue
                                                 }
-                                                pendingDragChange = null
                                                 if (!change.pressed) {
                                                     // Compose dispatches cancellation as a synthetic up
                                                     // whose down-change is already consumed. Check the
