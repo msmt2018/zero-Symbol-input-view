@@ -27,6 +27,8 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 dependencyResolutionManagement {
     repositories {
         google()
+        // Google-hosted Maven Central mirror avoids shared-runner HTTP 429 throttling.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         // build-logic is an included build with its own repository set.
         // Mirror Kotlin plugin artifacts here as well as in the root build.
         maven("https://maven.aliyun.com/repository/gradle-plugin")
