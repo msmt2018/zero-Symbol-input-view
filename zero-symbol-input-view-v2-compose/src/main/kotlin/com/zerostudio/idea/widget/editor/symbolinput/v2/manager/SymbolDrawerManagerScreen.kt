@@ -948,7 +948,10 @@ fun SymbolDrawerManagerScreen(
 
                                 coroutineScope {
                                     awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val down = awaitFirstDown(
+                                        requireUnconsumed = false,
+                                        pass = PointerEventPass.Initial
+                                    )
                                     val layoutAtDown = symbolListState.layoutInfo
                                     val handleWidth = 48.dp.toPx()
                                     val hitItem = layoutAtDown.visibleItemsInfo.firstOrNull { info ->
