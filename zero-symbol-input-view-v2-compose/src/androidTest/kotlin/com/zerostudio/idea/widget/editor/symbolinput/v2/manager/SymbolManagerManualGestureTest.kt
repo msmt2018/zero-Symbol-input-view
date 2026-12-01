@@ -213,6 +213,10 @@ class SymbolManagerManualGestureTest {
                         moveBy(Offset(0f, deltaPx))
                         advanceEventTime(32)
                     }
+                    // End this gesture before the next anchor/offset starts.
+                    // The test input dispatcher preserves an active pointer
+                    // across performTouchInput calls until UP is injected.
+                    up()
                 }
                 if (step > 0) {
                     val actualTranslation = awaitDragTranslation(grid, item, deltaPx)
@@ -268,6 +272,7 @@ class SymbolManagerManualGestureTest {
                     moveBy(Offset(0f, 1f))
                     advanceEventTime(intervalMs)
                 }
+                up()
             }
 
             compose.waitUntil(timeoutMillis = 1_000) {
