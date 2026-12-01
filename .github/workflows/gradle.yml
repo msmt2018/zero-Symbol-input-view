@@ -48,7 +48,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37.1" &&
               test -s "$SDK_ROOT/platforms/android-37.1/android.jar"; then
               echo "Android SDK platform 37.1 is installed and verified."
@@ -58,7 +58,7 @@ jobs:
             rm -rf "$SDK_ROOT/platforms/android-37.1"
             sleep $((attempt * 15))
           done
-          echo "::error::Unable to install Android SDK platform 37.1 after three attempts."
+          echo "::error::Unable to install Android SDK platform 37.1 after five attempts."
           exit 1
 
 
@@ -228,7 +228,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37.1" &&
               test -s "$SDK_ROOT/platforms/android-37.1/android.jar"; then
               echo "Android SDK platform 37.1 is installed and verified."
@@ -238,7 +238,7 @@ jobs:
             rm -rf "$SDK_ROOT/platforms/android-37.1"
             sleep $((attempt * 15))
           done
-          echo "::error::Unable to install Android SDK platform 37.1 after three attempts."
+          echo "::error::Unable to install Android SDK platform 37.1 after five attempts."
           exit 1
 
 
@@ -265,7 +265,7 @@ jobs:
             rm -rf "$SDK_ROOT/ndk/27.1.12297006"
             sleep $((attempt * 15))
           done
-          echo "::error::Unable to install NDK 27.1.12297006 after three attempts."
+          echo "::error::Unable to install NDK 27.1.12297006 after five attempts."
           exit 1
 
       - name: Audit Compose migration inventory
@@ -347,7 +347,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37.1" &&
               test -s "$SDK_ROOT/platforms/android-37.1/android.jar"; then
               echo "Android SDK platform 37.1 is installed and verified."
@@ -357,7 +357,7 @@ jobs:
             rm -rf "$SDK_ROOT/platforms/android-37.1"
             sleep $((attempt * 15))
           done
-          echo "::error::Unable to install Android SDK platform 37.1 after three attempts."
+          echo "::error::Unable to install Android SDK platform 37.1 after five attempts."
           exit 1
 
 
@@ -380,7 +380,9 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
-          script: ./gradlew :zero-symbol-input-view-v2-compose:connectedDebugAndroidTest --no-daemon --stacktrace
+          script: |
+            set -euo pipefail
+            bash scripts/gradle-retry.sh :zero-symbol-input-view-v2-compose:connectedDebugAndroidTest
 
       - name: Upload Compose instrumentation diagnostics
         if: always()
@@ -427,7 +429,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37.1" &&
               test -s "$SDK_ROOT/platforms/android-37.1/android.jar"; then
               echo "Android SDK platform 37.1 is installed and verified."
@@ -437,7 +439,7 @@ jobs:
             rm -rf "$SDK_ROOT/platforms/android-37.1"
             sleep $((attempt * 15))
           done
-          echo "::error::Unable to install Android SDK platform 37.1 after three attempts."
+          echo "::error::Unable to install Android SDK platform 37.1 after five attempts."
           exit 1
 
 
@@ -493,7 +495,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37.1" &&
               test -s "$SDK_ROOT/platforms/android-37.1/android.jar"; then
               echo "Android SDK platform 37.1 is installed and verified."
@@ -503,7 +505,7 @@ jobs:
             rm -rf "$SDK_ROOT/platforms/android-37.1"
             sleep $((attempt * 15))
           done
-          echo "::error::Unable to install Android SDK platform 37.1 after three attempts."
+          echo "::error::Unable to install Android SDK platform 37.1 after five attempts."
           exit 1
 
 
@@ -585,7 +587,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37.1" &&
               test -s "$SDK_ROOT/platforms/android-37.1/android.jar"; then
               echo "Android SDK platform 37.1 is installed and verified."
@@ -595,7 +597,7 @@ jobs:
             rm -rf "$SDK_ROOT/platforms/android-37.1"
             sleep $((attempt * 15))
           done
-          echo "::error::Unable to install Android SDK platform 37.1 after three attempts."
+          echo "::error::Unable to install Android SDK platform 37.1 after five attempts."
           exit 1
 
 
@@ -606,7 +608,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew :zero-symbol-input-view-v2-compose:publishReleasePublicationToMavenLocal --no-daemon --stacktrace
+          bash scripts/gradle-retry.sh :zero-symbol-input-view-v2-compose:publishReleasePublicationToMavenLocal
         env:
           VERSION: 0.0.0-ci
 
