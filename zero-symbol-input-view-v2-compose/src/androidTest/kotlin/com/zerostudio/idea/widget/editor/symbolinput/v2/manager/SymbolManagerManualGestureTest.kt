@@ -240,8 +240,7 @@ class SymbolManagerManualGestureTest {
         val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
         val lazyGrid = compose.onNodeWithTag("symbol-manager-lazy-grid-manual-test-group")
         val item = compose.onNodeWithTag("symbol-manager-item-5")
-        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
-        val initialBounds = item.fetchSemanticsNode().boundsInRoot
+        val tolerancePx = with(compose.density) { 0.2.dp.toPx() }
         val speeds = listOf(
             "extremely-slow" to 1_000L,
             "very-slow" to 500L,
@@ -250,7 +249,6 @@ class SymbolManagerManualGestureTest {
             "fast" to 10L,
             "very-fast" to 2L
         )
-        val tolerancePx = with(compose.density) { 0.2.dp.toPx() }
 
         for ((speedName, intervalMs) in speeds) {
             val before = item.fetchSemanticsNode().boundsInRoot
@@ -259,32 +257,54 @@ class SymbolManagerManualGestureTest {
                 x = before.right - gridBefore.left - with(compose.density) { 24.dp.toPx() },
                 y = before.center.y - gridBefore.top
             )
-            val scrollBefore = lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-                .value()
+            val scrollBefore = lazyGrid.fetchSemanticsNode()
+                .config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+            // Keep one physical pointer stream for the entire drag. Each
+            // performTouchInput block releases its pointers on exit, so splitting
+            // DOWN and MOVE across blocks would test unrelated gestures.
             grid.performTouchInput {
                 down(localStart)
                 advanceEventTime(700)
-            }
-            var previousTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
-            repeat(10) {
-                val deltaPx = 1f
-                grid.performTouchInput {
-                    moveBy(Offset(0f, deltaPx))
+                repeat(10) {
+                    moveBy(Offset(0f, 1f))
                     advanceEventTime(intervalMs)
                 }
-                val currentTranslation = awaitDragTranslation(grid, item, previousTranslation + deltaPx)
-                val actualDelta = currentTranslation - previousTranslation
-                assertTrue(
-                    "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
-                    abs(actualDelta - deltaPx) <= 0.01f
-                )
-                previousTranslation = currentTranslation
             }
-            grid.performTouchInput { up() }
+
+            compose.waitUntil(timeoutMillis = 1_000) {
+                runCatching {
+                    val samples = grid.fetchSemanticsNode()
+                        .config[SymbolManagerDragTranslationSamplesKey]
+                    samples.size >= 11 && abs((samples.lastOrNull() ?: 0f) - 10f) <= 0.01f
+                }.getOrDefault(false)
+            }
+            val samples = grid.fetchSemanticsNode()
+                .config[SymbolManagerDragTranslationSamplesKey]
+            assertEquals(
+                "$speedName drag must publish the initial anchor and all ten pointer updates",
+                11,
+                samples.size
+            )
+            samples.zipWithNext().forEachIndexed { index, (previous, current) ->
+                assertTrue(
+                    "$speedName drag produced a discontinuous item step at move ${index + 1}: " +
+                        "actual=${current - previous}px expected=1px",
+                    abs((current - previous) - 1f) <= 0.01f
+                )
+            }
+
+            val itemTranslation = item.fetchSemanticsNode()
+                .config[SymbolManagerDragTranslationYKey]
+            assertTrue(
+                "$speedName dragged item transform diverged from pointer state: " +
+                    "item=$itemTranslation px pointer=${samples.last()} px",
+                abs(itemTranslation - samples.last()) <= 0.01f
+            )
 
             compose.waitForIdle()
-            val scrollAfter = lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-                .value()
+            val scrollAfter = lazyGrid.fetchSemanticsNode()
+                .config[SemanticsProperties.VerticalScrollAxisRange].value()
             assertTrue(
                 "$speedName drag away from viewport edges unexpectedly scrolled the list by ${scrollAfter - scrollBefore}",
                 abs(scrollAfter - scrollBefore) <= tolerancePx
