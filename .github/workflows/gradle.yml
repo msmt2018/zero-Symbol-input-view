@@ -167,7 +167,7 @@ jobs:
         run: |
           set -euo pipefail
           LOG="$RUNNER_TEMP/v2-library-build.log"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if ./gradlew :zero-symbol-input-view-v2:assembleDebug :zero-symbol-input-view-v2:assembleRelease --no-daemon --stacktrace >"$LOG" 2>&1; then
               cat "$LOG"
               exit 0
