@@ -145,7 +145,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37.1" &&
               test -s "$SDK_ROOT/platforms/android-37.1/android.jar"; then
               echo "Android SDK platform 37.1 is installed and verified."
@@ -155,7 +155,7 @@ jobs:
             rm -rf "$SDK_ROOT/platforms/android-37.1"
             sleep $((attempt * 15))
           done
-          echo "::error::Unable to install Android SDK platform 37.1 after three attempts."
+          echo "::error::Unable to install Android SDK platform 37.1 after five attempts."
           exit 1
 
 
@@ -175,9 +175,9 @@ jobs:
               STATUS=$?
             fi
             cat "$LOG"
-            if grep -Eqi 'status code 429|Too Many Requests|status code 5[0-9][0-9]|HTTP 5[0-9][0-9]|temporarily unavailable|Connection reset|Read timed out|Connect timed out' "$LOG" && [ "$attempt" -lt 3 ]; then
-              DELAY=$((attempt * 30))
-              echo "::warning::Transient dependency repository failure; retrying legacy V2 build in ${DELAY}s (attempt ${attempt}/3)."
+            if grep -Eqi 'status code 429|Too Many Requests|status code 5[0-9][0-9]|HTTP 5[0-9][0-9]|temporarily unavailable|Connection reset|Read timed out|Connect timed out' "$LOG" && [ "$attempt" -lt 5 ]; then
+              DELAY=$((attempt * 45))
+              echo "::warning::Transient dependency repository failure; retrying legacy V2 build in ${DELAY}s (attempt ${attempt}/5)."
               sleep "$DELAY"
               continue
             fi
