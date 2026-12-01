@@ -46,7 +46,6 @@
 package com.zerostudio.idea.widget.editor.symbolinput.v2.manager
 
 import android.net.Uri
-import android.util.Log
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -171,7 +170,6 @@ private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
 ): LongPressRecognition? {
     var latestChange = down
     val timeoutMillis = viewConfiguration.longPressTimeoutMillis
-    Log.d("SymbolManagerDrag", "down id=${down.id} uptime=${down.uptimeMillis} position=${down.position} timeout=${timeoutMillis}")
 
     // Do not wrap awaitPointerEvent in withTimeoutOrNull here. Cancelling an
     // in-flight pointer-event await at the timeout boundary can consume/drop
@@ -183,7 +181,6 @@ private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
         if (!change.pressed) {
-            Log.d("SymbolManagerDrag", "released before recognition id=${change.id} uptime=${change.uptimeMillis}")
             return null
         }
 
@@ -191,17 +188,14 @@ private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
         val movedBeyondSlop =
             (change.position - down.position).getDistance() > viewConfiguration.touchSlop
 
-        Log.d("SymbolManagerDrag", "event type=${event.type} id=${change.id} uptime=${change.uptimeMillis} elapsed=${elapsedMillis} position=${change.position} latest=${latestChange.position} slop=${movedBeyondSlop}")
         if (elapsedMillis >= timeoutMillis) {
             val pending = change.takeIf { it.position != latestChange.position }
-            Log.d("SymbolManagerDrag", "recognized anchor=${latestChange.position} pending=${pending?.position}")
             return LongPressRecognition(
                 anchor = latestChange,
                 pendingChange = pending
             )
         }
         if (movedBeyondSlop) {
-            Log.d("SymbolManagerDrag", "cancelled by touch slop")
             return null
         }
         latestChange = change
@@ -268,6 +262,8 @@ fun SymbolDrawerManagerScreen(
     var dragPointerPosition by remember { mutableStateOf(Offset.Zero) }
     var dragTouchOffset by remember { mutableStateOf(Offset.Zero) }
     var dragTranslationYPx by remember { mutableStateOf(0f) }
+    // Read in composition so semantics is invalidated whenever pointer translation changes.
+    val dragTranslationForSemantics = dragTranslationYPx
     var edgeAutoScrollDistancePx by remember { mutableStateOf(0f) }
     var edgeAutoScrollElapsedSeconds by remember { mutableStateOf(0f) }
     var batchMode by remember { mutableStateOf(false) }
@@ -961,7 +957,7 @@ fun SymbolDrawerManagerScreen(
                                     testTag = "symbol-manager-grid-${group.id}"
                                     // Keep semantics available even when reordering temporarily moves
                                     // the dragged item outside LazyGrid's visible item window.
-                                    this[SymbolManagerDragTranslationYKey] = dragTranslationYPx
+                                    this[SymbolManagerDragTranslationYKey] = dragTranslationForSemantics
                                     this[SymbolManagerAutoScrollDistanceYKey] = edgeAutoScrollDistancePx
                                     this[SymbolManagerAutoScrollElapsedSecondsKey] = edgeAutoScrollElapsedSeconds
                                 }
@@ -1011,7 +1007,6 @@ fun SymbolDrawerManagerScreen(
                                         hitItem.offset.y.toFloat()
                                     )
                                     longPress.consume()
-                                    Log.d("SymbolManagerDrag", "drag initialized id=$symbolId anchor=$dragStartPointerPosition pending=${longPressRecognition.pendingChange?.position}")
                                     dragWorkingGroupId = group.id
                                     // The drag is only enabled for the unfiltered ALL view.
                                     // Seed from the exact list currently supplied to LazyGrid.
@@ -1129,13 +1124,11 @@ fun SymbolDrawerManagerScreen(
                                                     change = pendingDragChange
                                                     pendingDragChange = null
                                                     eventType = PointerEventType.Move
-                                                    Log.d("SymbolManagerDrag", "consume pending id=${change.id} pressed=${change.pressed} position=${change.position} anchor=${dragStartPointerPosition}")
                                                 } else {
                                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                                     eventType = event.type
                                                     change = event.changes.firstOrNull { it.id == longPress.id }
                                                         ?: continue
-                                                    Log.d("SymbolManagerDrag", "drag event type=$eventType id=${change.id} pressed=${change.pressed} position=${change.position} consumed=${change.isConsumed}")
                                                 }
                                                 if (!change.pressed) {
                                                     // Compose dispatches cancellation as a synthetic up
@@ -1162,7 +1155,6 @@ fun SymbolDrawerManagerScreen(
                                                 pointerPosition = change.position
                                                 dragTranslationYPx = pointerPosition.y - dragStartPointerPosition.y
                                                 dragPointerPosition = pointerPosition
-                                                Log.d("SymbolManagerDrag", "translation=${dragTranslationYPx} pointer=${pointerPosition} anchor=${dragStartPointerPosition}")
                                                 updateReorderTarget()
                                             }
                                             edgeScrollJob.cancel()
