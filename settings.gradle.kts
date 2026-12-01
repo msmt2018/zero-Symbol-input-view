@@ -21,12 +21,13 @@ pluginManagement {
     }
 
     repositories {
-        // Resolve Kotlin Gradle plugin transitive BOMs from canonical Maven
-        // repositories first. Plugin Portal can serve the plugin POM while a
-        // transitive Kotlin BOM is temporarily absent from its mirror.
+        // Resolve Kotlin Gradle plugin BOMs through the same public mirrors
+        // used by dependencyResolutionManagement before reaching rate-limited
+        // Maven Central. Plugin marker and transitive BOM requests must share
+        // the mirror order to avoid falling back to Central for imported BOMs.
         google()
-        // Keep a public Maven mirror ahead of Maven Central as a fallback for
-        // transient Central 403 responses affecting Kotlin Gradle plugin BOMs.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        maven("https://maven.aliyun.com/nexus/content/groups/public/")
         maven("https://maven.aliyun.com/repository/gradle-plugin")
         maven("https://maven.aliyun.com/repository/public")
         mavenCentral()
