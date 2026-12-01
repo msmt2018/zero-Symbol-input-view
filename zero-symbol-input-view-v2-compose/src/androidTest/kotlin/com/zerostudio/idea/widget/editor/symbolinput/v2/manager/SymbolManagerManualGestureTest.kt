@@ -44,15 +44,25 @@ class SymbolManagerManualGestureTest {
      * after dispatching a MotionEvent.
      */
     private fun awaitDragTranslation(
+        grid: SemanticsNodeInteraction,
         item: SemanticsNodeInteraction,
         expectedPx: Float
     ): Float {
+        // The grid publishes the pointer-derived drag state independently of
+        // LazyGrid's item composition/semantics lifecycle. Wait for that source
+        // first, then verify the dragged card exposes the same rendered offset.
         compose.waitUntil(timeoutMillis = 1_000) {
             runCatching {
-                abs(item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey] - expectedPx) <= 0.01f
+                abs(grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey] - expectedPx) <= 0.01f
             }.getOrDefault(false)
         }
-        return item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+        val pointerTranslation = grid.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+        val itemTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+        assertTrue(
+            "Dragged card transform diverged from pointer state: card=$itemTranslation px pointer=$pointerTranslation px",
+            abs(itemTranslation - pointerTranslation) <= 0.01f
+        )
+        return itemTranslation
     }
 
     private fun sampleGroup(symbolCount: Long = 12L): SymbolGroup = SymbolGroup(
@@ -160,7 +170,7 @@ class SymbolManagerManualGestureTest {
             moveBy(Offset(0f, tinyMovePx))
             advanceEventTime(32)
         }
-        val movedTranslation = awaitDragTranslation(firstNode, tinyMovePx)
+        val movedTranslation = awaitDragTranslation(grid, firstNode, tinyMovePx)
         assertTrue(
             "The dragged item's transform must track a one-physical-pixel pointer movement; actual=${movedTranslation}px expected=$tinyMovePx px",
             abs(movedTranslation - tinyMovePx) <= 0.01f
@@ -212,7 +222,7 @@ class SymbolManagerManualGestureTest {
                         moveBy(Offset(0f, deltaPx))
                         advanceEventTime(32)
                     }
-                    val actualTranslation = awaitDragTranslation(item, deltaPx)
+                    val actualTranslation = awaitDragTranslation(grid, item, deltaPx)
                     assertTrue(
                         "Dragged item did not track delta=$deltaPx physical px at handle fraction=$anchorFraction; actual=$actualTranslation px expected=$deltaPx px",
                         abs(actualTranslation - deltaPx) <= 0.01f
@@ -273,7 +283,7 @@ class SymbolManagerManualGestureTest {
                     moveBy(Offset(0f, deltaPx))
                     advanceEventTime(intervalMs)
                 }
-                val currentTranslation = awaitDragTranslation(item, previousTranslation + deltaPx)
+                val currentTranslation = awaitDragTranslation(grid, item, previousTranslation + deltaPx)
                 val actualDelta = currentTranslation - previousTranslation
                 assertTrue(
                     "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
