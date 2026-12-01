@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zerostudio.idea.widget.editor.symbolinput.v2.data.ObservableSymbolGroupRepository
 import com.zerostudio.idea.widget.editor.symbolinput.v2.manager.SymbolDrawerManagerScreen
@@ -35,6 +36,24 @@ import org.junit.runner.RunWith
 class SymbolManagerManualGestureTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /**
+     * Pointer injection and Compose pointer-input processing run on different
+     * schedulers. Wait for the semantics value produced by the rendered drag
+     * state before measuring it; do not sample the previous frame immediately
+     * after dispatching a MotionEvent.
+     */
+    private fun awaitDragTranslation(
+        item: SemanticsNodeInteraction,
+        expectedPx: Float
+    ): Float {
+        compose.waitUntil(timeoutMillis = 1_000) {
+            runCatching {
+                abs(item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey] - expectedPx) <= 0.01f
+            }.getOrDefault(false)
+        }
+        return item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+    }
 
     private fun sampleGroup(symbolCount: Long = 12L): SymbolGroup = SymbolGroup(
         id = "manual-test-group",
@@ -141,7 +160,7 @@ class SymbolManagerManualGestureTest {
             moveBy(Offset(0f, tinyMovePx))
             advanceEventTime(32)
         }
-        val movedTranslation = firstNode.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+        val movedTranslation = awaitDragTranslation(firstNode, tinyMovePx)
         assertTrue(
             "The dragged item's transform must track a one-physical-pixel pointer movement; actual=${movedTranslation}px expected=$tinyMovePx px",
             abs(movedTranslation - tinyMovePx) <= 0.01f
@@ -193,7 +212,7 @@ class SymbolManagerManualGestureTest {
                         moveBy(Offset(0f, deltaPx))
                         advanceEventTime(32)
                     }
-                    val actualTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+                    val actualTranslation = awaitDragTranslation(item, deltaPx)
                     assertTrue(
                         "Dragged item did not track delta=$deltaPx physical px at handle fraction=$anchorFraction; actual=$actualTranslation px expected=$deltaPx px",
                         abs(actualTranslation - deltaPx) <= 0.01f
@@ -254,7 +273,7 @@ class SymbolManagerManualGestureTest {
                     moveBy(Offset(0f, deltaPx))
                     advanceEventTime(intervalMs)
                 }
-                val currentTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+                val currentTranslation = awaitDragTranslation(item, previousTranslation + deltaPx)
                 val actualDelta = currentTranslation - previousTranslation
                 assertTrue(
                     "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
