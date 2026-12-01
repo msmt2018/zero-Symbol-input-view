@@ -160,26 +160,56 @@ internal val SymbolManagerDragTranslationYKey = SemanticsPropertyKey<Float>("Sym
 internal val SymbolManagerAutoScrollDistanceYKey = SemanticsPropertyKey<Float>("SymbolManagerAutoScrollDistanceY")
 internal val SymbolManagerAutoScrollElapsedSecondsKey = SemanticsPropertyKey<Float>("SymbolManagerAutoScrollElapsedSeconds")
 
+private data class LongPressRecognition(
+    val anchor: PointerInputChange,
+    val pendingChange: PointerInputChange?
+)
+
 private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
     down: PointerInputChange
-): PointerInputChange? {
+): LongPressRecognition? {
     var latestChange = down
-    val completedBeforeTimeout = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+    var cancelled = false
+    val timeoutMillis = viewConfiguration.longPressTimeoutMillis
+    val recognition = withTimeoutOrNull(timeoutMillis) {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            val change = event.changes.firstOrNull { it.id == down.id }
-                ?: return@withTimeoutOrNull false
-            latestChange = change
-            if (!change.pressed ||
-                (change.position - down.position).getDistance() > viewConfiguration.touchSlop
-            ) {
-                return@withTimeoutOrNull false
+            val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+            if (!change.pressed) {
+                cancelled = true
+                return@withTimeoutOrNull null
             }
+
+            val elapsedMillis = change.uptimeMillis - down.uptimeMillis
+            val movedBeyondSlop =
+                (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+
+            // Test-injected pointer events can advance event time faster than the
+            // coroutine timeout clock. Honor the event's uptime as well, and
+            // preserve a movement that arrived after the long-press deadline so
+            // the drag loop does not silently use it as the new anchor.
+            if (elapsedMillis >= timeoutMillis) {
+                val pending = change.takeIf { it.position != latestChange.position }
+                return@withTimeoutOrNull LongPressRecognition(
+                    anchor = latestChange,
+                    pendingChange = pending
+                )
+            }
+            if (movedBeyondSlop) {
+                cancelled = true
+                return@withTimeoutOrNull null
+            }
+            latestChange = change
         }
+        @Suppress("UNREACHABLE_CODE")
+        null
     }
-    // A timeout means the pointer remained down and within touch slop for the
-    // complete long-press interval. A released/moved pointer returns false.
-    return if (completedBeforeTimeout == null) latestChange else null
+
+    return when {
+        cancelled -> null
+        recognition != null -> recognition
+        else -> LongPressRecognition(anchor = latestChange, pendingChange = null)
+    }
 }
 
 /**
@@ -969,8 +999,9 @@ fun SymbolDrawerManagerScreen(
                                     // hold in Initial so LazyGrid cannot cancel it by consuming
                                     // the DOWN in Main. The stock long-press helper only observes
                                     // Main and is therefore not suitable for this parent-owned drag.
-                                    val longPress = awaitLongPressOnInitialPass(down)
+                                    val longPressRecognition = awaitLongPressOnInitialPass(down)
                                         ?: return@awaitEachGesture
+                                    val longPress = longPressRecognition.anchor
 
                                     var pointerPosition = longPress.position
                                     // Keep the pointer anchor local to this gesture coroutine.
@@ -1093,10 +1124,14 @@ fun SymbolDrawerManagerScreen(
                                             // Read the drag stream in the Initial pass so this
                                             // viewport consumes movement before LazyGrid, pager,
                                             // or child controls can claim the gesture.
+                                            var pendingDragChange = longPressRecognition.pendingChange
                                             while (true) {
-                                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                                val change = event.changes.firstOrNull { it.id == longPress.id }
-                                                    ?: continue
+                                                val change = pendingDragChange ?: run {
+                                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                    event.changes.firstOrNull { it.id == longPress.id }
+                                                        ?: continue
+                                                }
+                                                pendingDragChange = null
                                                 if (!change.pressed) {
                                                     // Compose dispatches cancellation as a synthetic up
                                                     // whose down-change is already consumed. Check the
