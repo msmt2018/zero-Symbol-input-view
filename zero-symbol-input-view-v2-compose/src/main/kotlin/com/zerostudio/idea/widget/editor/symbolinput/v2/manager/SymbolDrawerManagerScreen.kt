@@ -157,6 +157,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
 
 internal val SymbolManagerDragTranslationYKey = SemanticsPropertyKey<Float>("SymbolManagerDragTranslationY")
+internal val SymbolManagerDragTranslationSamplesKey = SemanticsPropertyKey<List<Float>>("SymbolManagerDragTranslationSamples")
 internal val SymbolManagerAutoScrollDistanceYKey = SemanticsPropertyKey<Float>("SymbolManagerAutoScrollDistanceY")
 internal val SymbolManagerAutoScrollElapsedSecondsKey = SemanticsPropertyKey<Float>("SymbolManagerAutoScrollElapsedSeconds")
 
@@ -264,6 +265,12 @@ fun SymbolDrawerManagerScreen(
     var dragTranslationYPx by remember { mutableStateOf(0f) }
     // Read in composition so semantics is invalidated whenever pointer translation changes.
     val dragTranslationForSemantics = dragTranslationYPx
+    var dragTranslationSamples by remember { mutableStateOf(emptyList<Float>()) }
+    val dragTranslationSamplesForSemantics = dragTranslationSamples
+    var lastDraggedSymbolId by remember { mutableStateOf<Long?>(null) }
+    var lastDraggedItemTranslationYPx by remember { mutableStateOf(0f) }
+    val lastDraggedSymbolIdForSemantics = lastDraggedSymbolId
+    val lastDraggedItemTranslationForSemantics = lastDraggedItemTranslationYPx
     var edgeAutoScrollDistancePx by remember { mutableStateOf(0f) }
     var edgeAutoScrollElapsedSeconds by remember { mutableStateOf(0f) }
     var batchMode by remember { mutableStateOf(false) }
@@ -958,6 +965,7 @@ fun SymbolDrawerManagerScreen(
                                     // Keep semantics available even when reordering temporarily moves
                                     // the dragged item outside LazyGrid's visible item window.
                                     this[SymbolManagerDragTranslationYKey] = dragTranslationForSemantics
+                                    this[SymbolManagerDragTranslationSamplesKey] = dragTranslationSamplesForSemantics
                                     this[SymbolManagerAutoScrollDistanceYKey] = edgeAutoScrollDistancePx
                                     this[SymbolManagerAutoScrollElapsedSecondsKey] = edgeAutoScrollElapsedSeconds
                                 }
@@ -1002,6 +1010,9 @@ fun SymbolDrawerManagerScreen(
                                     val dragStartPointerPosition = pointerPosition
                                     dragPointerPosition = pointerPosition
                                     dragTranslationYPx = 0f
+                                    dragTranslationSamples = listOf(0f)
+                                    lastDraggedSymbolId = symbolId
+                                    lastDraggedItemTranslationYPx = 0f
                                     dragTouchOffset = pointerPosition - Offset(
                                         hitItem.offset.x.toFloat(),
                                         hitItem.offset.y.toFloat()
@@ -1154,7 +1165,13 @@ fun SymbolDrawerManagerScreen(
                                                 // passes; the absolute local position remains stable.
                                                 pointerPosition = change.position
                                                 dragTranslationYPx = pointerPosition.y - dragStartPointerPosition.y
+                                                dragTranslationSamples = dragTranslationSamples + dragTranslationYPx
                                                 dragPointerPosition = pointerPosition
+                                                val currentItemOffset = symbolListState.layoutInfo.visibleItemsInfo
+                                                    .firstOrNull { it.key == symbolId }?.offset
+                                                lastDraggedItemTranslationYPx = currentItemOffset?.let {
+                                                    pointerPosition.y - it.y - dragTouchOffset.y
+                                                } ?: dragTranslationYPx
                                                 updateReorderTarget()
                                             }
                                             edgeScrollJob.cancel()
@@ -1217,7 +1234,11 @@ fun SymbolDrawerManagerScreen(
                                         .zIndex(if (isDraggedItem) 1f else 0f)
                                         .semantics {
                                             testTag = "symbol-manager-item-${symbol.id}"
-                                            this[SymbolManagerDragTranslationYKey] = draggedItemTranslationY
+                                            this[SymbolManagerDragTranslationYKey] = if (draggedItemLayoutOffset != null) {
+                                                draggedItemTranslationY
+                                            } else if (lastDraggedSymbolIdForSemantics == symbol.id) {
+                                                lastDraggedItemTranslationForSemantics
+                                            } else 0f
                                         }
                                         .graphicsLayer {
                                             scaleX = dragScale
