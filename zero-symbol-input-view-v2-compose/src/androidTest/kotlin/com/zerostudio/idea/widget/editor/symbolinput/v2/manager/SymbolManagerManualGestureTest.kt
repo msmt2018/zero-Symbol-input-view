@@ -160,17 +160,17 @@ class SymbolManagerManualGestureTest {
                 abs(anchoredBounds.top - initialBounds.top) <= tolerancePx
             )
 
-            // Keep the pointer stream alive while waiting for the state produced
-            // by this physical-pixel movement.
             moveBy(Offset(0f, 1f))
             advanceEventTime(32)
-            val movedTranslation = awaitDragTranslation(grid, firstNode, 1f)
-            assertTrue(
-                "The dragged item's transform must track a one-physical-pixel pointer movement; actual=${movedTranslation}px expected=1px",
-                abs(movedTranslation - 1f) <= 0.01f
-            )
-            up()
         }
+        // Publish pointer state and recompose before polling semantics. Waiting
+        // inside performTouchInput blocks the UI event/frame work being tested.
+        val movedTranslation = awaitDragTranslation(grid, firstNode, 1f)
+        assertTrue(
+            "The dragged item's transform must track a one-physical-pixel pointer movement; actual=${movedTranslation}px expected=1px",
+            abs(movedTranslation - 1f) <= 0.01f
+        )
+        grid.performTouchInput { up() }
         compose.waitForIdle()
     }
 
@@ -213,14 +213,16 @@ class SymbolManagerManualGestureTest {
                     if (step > 0) {
                         moveBy(Offset(0f, deltaPx))
                         advanceEventTime(32)
-                        val actualTranslation = awaitDragTranslation(grid, item, deltaPx)
-                        assertTrue(
-                            "Dragged item did not track delta=$deltaPx physical px at handle fraction=$anchorFraction; actual=$actualTranslation px expected=$deltaPx px",
-                            abs(actualTranslation - deltaPx) <= 0.01f
-                        )
                     }
-                    up()
                 }
+                if (step > 0) {
+                    val actualTranslation = awaitDragTranslation(grid, item, deltaPx)
+                    assertTrue(
+                        "Dragged item did not track delta=${deltaPx} physical px at handle fraction=${anchorFraction}; actual=${actualTranslation} px expected=${deltaPx} px",
+                        abs(actualTranslation - deltaPx) <= 0.01f
+                    )
+                }
+                grid.performTouchInput { up() }
                 compose.waitForIdle()
             }
         }
@@ -262,21 +264,23 @@ class SymbolManagerManualGestureTest {
             grid.performTouchInput {
                 down(localStart)
                 advanceEventTime(700)
-                var previousTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
-                repeat(10) {
-                    val deltaPx = 1f
+            }
+            var previousTranslation = item.fetchSemanticsNode().config[SymbolManagerDragTranslationYKey]
+            repeat(10) {
+                val deltaPx = 1f
+                grid.performTouchInput {
                     moveBy(Offset(0f, deltaPx))
                     advanceEventTime(intervalMs)
-                    val currentTranslation = awaitDragTranslation(grid, item, previousTranslation + deltaPx)
-                    val actualDelta = currentTranslation - previousTranslation
-                    assertTrue(
-                        "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
-                        abs(actualDelta - deltaPx) <= 0.01f
-                    )
-                    previousTranslation = currentTranslation
                 }
-                up()
+                val currentTranslation = awaitDragTranslation(grid, item, previousTranslation + deltaPx)
+                val actualDelta = currentTranslation - previousTranslation
+                assertTrue(
+                    "$speedName drag produced a discontinuous item jump: actual step=$actualDelta px for pointer step=$deltaPx px",
+                    abs(actualDelta - deltaPx) <= 0.01f
+                )
+                previousTranslation = currentTranslation
             }
+            grid.performTouchInput { up() }
 
             compose.waitForIdle()
             val scrollAfter = lazyGrid.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
