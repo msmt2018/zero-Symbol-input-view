@@ -958,21 +958,25 @@ class SymbolDrawerView @JvmOverloads constructor(
         val intercepted = interactionController.onInterceptTouchEvent(event) { x, y ->
             canScrollableDescendantScrollVertically(-1, x, y)
         }
-        if (interactionController.isHorizontalGestureLocked && !wasHorizontalGestureLocked) {
-            // A vertical grid inside a ViewPager2 page may have propagated
-            // requestDisallowInterceptTouchEvent(true) to ViewPager2's internal
-            // RecyclerView before the horizontal axis was known. Clear that
-            // nested lock once a horizontal swipe is recognized so the pager
-            // can take over and perform its normal page snap.
-            // A symbol grid is itself a RecyclerView nested inside the
-            // ViewPager2 RecyclerView. Its disallow-intercept request marks
-            // BOTH ancestor ViewGroups as disallowing interception. Clear both
-            // levels after the drawer has positively classified the gesture as
-            // horizontal, otherwise the pager's RecyclerView never receives
-            // the MOVE sequence needed to settle on the next group.
-            (pager.getChildAt(0) as? ViewGroup)
-                ?.requestDisallowInterceptTouchEvent(false)
-            pager.requestDisallowInterceptTouchEvent(false)
+        if (interactionController.isHorizontalGestureLocked) {
+            // A vertical grid inside a ViewPager2 page may re-issue
+            // requestDisallowInterceptTouchEvent(true) while dispatching each
+            // MOVE. Clearing the nested lock synchronously on the first
+            // horizontal event is not sufficient on older RecyclerView
+            // implementations: the child can set it again later in the same
+            // dispatch. Clear immediately on the axis transition, then once
+            // more after each event has completed so ViewPager2 can intercept
+            // the next MOVE and finish its normal page snap.
+            if (!wasHorizontalGestureLocked) {
+                (pager.getChildAt(0) as? ViewGroup)
+                    ?.requestDisallowInterceptTouchEvent(false)
+                pager.requestDisallowInterceptTouchEvent(false)
+            }
+            pager.post {
+                (pager.getChildAt(0) as? ViewGroup)
+                    ?.requestDisallowInterceptTouchEvent(false)
+                pager.requestDisallowInterceptTouchEvent(false)
+            }
         }
         return intercepted
     }
