@@ -170,7 +170,6 @@ class SymbolManagerManualGestureTest {
             "The dragged item's transform must track a one-physical-pixel pointer movement; actual=${movedTranslation}px expected=1px",
             abs(movedTranslation - 1f) <= 0.01f
         )
-        grid.performTouchInput { up() }
         compose.waitForIdle()
     }
 
@@ -222,7 +221,6 @@ class SymbolManagerManualGestureTest {
                         abs(actualTranslation - deltaPx) <= 0.01f
                     )
                 }
-                grid.performTouchInput { up() }
                 compose.waitForIdle()
             }
         }
@@ -377,7 +375,6 @@ class SymbolManagerManualGestureTest {
 
         val afterStationaryHold = compose.onNodeWithTag("symbol-manager-item-1")
             .fetchSemanticsNode().boundsInRoot
-        grid.performTouchInput { up() }
         compose.waitForIdle()
 
         assertTrue(
