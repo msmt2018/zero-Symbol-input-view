@@ -243,7 +243,6 @@ fun SymbolDrawerManagerScreen(
     var dragTouchOffset by remember { mutableStateOf(Offset.Zero) }
     var dragTranslationYPx by remember { mutableStateOf(0f) }
     var edgeAutoScrollDistancePx by remember { mutableStateOf(0f) }
-    var edgeAutoScrollSignedDistancePx by remember { mutableStateOf(0f) }
     var edgeAutoScrollElapsedSeconds by remember { mutableStateOf(0f) }
     var batchMode by remember { mutableStateOf(false) }
     var undoLabel by remember { mutableStateOf<String?>(null) }
@@ -988,7 +987,6 @@ fun SymbolDrawerManagerScreen(
                                     dragWorkingOrder = pageVisibleSymbols.toList()
                                     draggingSymbolId = symbolId
                                     edgeAutoScrollDistancePx = 0f
-                                    edgeAutoScrollSignedDistancePx = 0f
                                     edgeAutoScrollElapsedSeconds = 0f
 
                                     var lastReorderPointerPosition = pointerPosition
@@ -1081,7 +1079,6 @@ fun SymbolDrawerManagerScreen(
                                                             val distance = easedEdgeFraction * maxAutoScrollPxPerSecond * frameSeconds
                                                             val consumed = symbolListState.scrollBy(distance)
                                                             edgeAutoScrollDistancePx += abs(consumed)
-                                                            edgeAutoScrollSignedDistancePx += consumed
                                                             if (consumed != 0f) {
                                                                 updateReorderTarget(forceForAutoScroll = true)
                                                             }
@@ -1171,13 +1168,13 @@ fun SymbolDrawerManagerScreen(
                                 val draggedItemTranslationX = if (draggedItemLayoutOffset != null) {
                                     dragPointerPosition.x - draggedItemLayoutOffset.x - dragTouchOffset.x
                                 } else 0f
-                                val draggedItemTranslationY = if (isDraggedItem) {
-                                    // The card is already known to be the active dragged item.
-                                    // Do not gate its transform on layoutInfo.visibleItemsInfo:
-                                    // LazyGrid can transiently omit the item while it is being
-                                    // repositioned, which otherwise snaps the layer back to zero.
-                                    // Positive scrollBy moves content up, so compensate downward.
-                                    dragTranslationYPx + edgeAutoScrollSignedDistancePx
+                                // The item base position changes whenever LazyGrid reorders or
+                                // auto-scrolls. Compute the layer transform from the pointer's
+                                // current viewport position and the item's current layout offset;
+                                // adding the original down-relative delta would apply the layout
+                                // movement a second time and make the item drift away from the finger.
+                                val draggedItemTranslationY = if (draggedItemLayoutOffset != null) {
+                                    dragPointerPosition.y - draggedItemLayoutOffset.y - dragTouchOffset.y
                                 } else 0f
                                 Card(
                                     modifier = (if (draggingSymbolId == null) Modifier.animateItem() else Modifier)
@@ -1192,12 +1189,14 @@ fun SymbolDrawerManagerScreen(
                                             translationX = if (draggingSymbolId == symbol.id && draggedItemLayoutOffset != null) {
                                                 dragPointerPosition.x - draggedItemLayoutOffset.x - dragTouchOffset.x
                                             } else 0f
-                                            // Read the live drag state inside the layer block. This
-                                            // keeps the rendered card transform synchronized with
-                                            // pointer input at frame cadence, including 1px moves,
-                                            // without waiting for an intermediate composition value.
-                                            translationY = if (draggingSymbolId == symbol.id) {
-                                                dragTranslationYPx + edgeAutoScrollSignedDistancePx
+                                            // Rebase against the current LazyGrid item position on
+                                            // every frame. Reordering and scrollBy both move the
+                                            // layout origin; only the remaining pointer-to-item
+                                            // offset belongs in graphicsLayer translation.
+                                            translationY = if (draggingSymbolId == symbol.id &&
+                                                draggedItemLayoutOffset != null
+                                            ) {
+                                                dragPointerPosition.y - draggedItemLayoutOffset.y - dragTouchOffset.y
                                             } else 0f
                                             alpha = 1f
                                             shadowElevation = if (isDraggedItem) 10.dp.toPx() else 0f
