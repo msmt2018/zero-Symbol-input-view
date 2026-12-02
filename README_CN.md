@@ -172,6 +172,18 @@ fun EditorSymbolTools(
 远程 Maven 接入时，必须使用与所选 UI 实现匹配的 artifact，不能把 View artifact 坐标用于 Compose 模块。具体依赖坐标和接入步骤分别见 [View V2 模块指南](zero-symbol-input-view-v2/README.md) 与 [Compose V2 模块指南](zero-symbol-input-view-v2-compose/README.md)。
 
 
+### Compose V2 远程 Maven 依赖
+
+Compose artifact 与 View artifact 分开发布。在上方配置 JitPack 仓库后，在 app 模块的 `build.gradle.kts` 中添加：
+
+```kotlin
+dependencies {
+    implementation("com.github.msmt2018.zero-Symbol-input-view:zero-symbol-input-view-v2-compose:<published-tag>")
+}
+```
+
+将 `<published-tag>` 替换为已经实际发布并通过 JitPack 验证的 Git Tag。Compose 模块的 artifactId 是 `zero-symbol-input-view-v2-compose`，不能在 Compose 页面中误用 View 模块的 artifactId。当前仓库配置的是 JitPack 发布流程；除非另行完成 Maven Central 发布，否则不能将该依赖描述为已发布到 Maven Central。
+
 ## 远程 Maven SDK（JitPack）
 
 V2 可以作为远程 Android SDK 依赖接入，不需要克隆本仓库，也不需要把模块源码复制到宿主工程。发布后的 Maven artifact 由 JitPack 提供。
