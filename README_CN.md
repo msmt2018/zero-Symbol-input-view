@@ -4,7 +4,7 @@
 
 **面向 Android 编辑器的分组符号输入抽屉与编辑器中立动作框架。**
 
-[English](README.md) · [API 开发文档](zero-symbol-input-view-v2/api-docs/README.md) · [V2 模块指南](zero-symbol-input-view-v2/README.md)
+[English](README.md) · [View V2 模块指南](zero-symbol-input-view-v2/README.md) · [Compose V2 模块指南](zero-symbol-input-view-v2-compose/README.md) · [View V2 API 文档](zero-symbol-input-view-v2/api-docs/README.md) · [Compose V2 API 文档](zero-symbol-input-view-v2-compose/api-docs/README.md)
 
 </p>
 
@@ -27,6 +27,37 @@ Zero Symbol Input View V2 是面向代码编辑器、文本编辑器和 IDE 的 
 - **扩展能力：** 动作处理器、自定义符号单元格、分组指示器、设置 Tab/行、主题、旧数据提供器和生命周期回调。
 - **自适应布局：** 紧凑/中等/展开窗口与大屏侧边停靠选项。
 - **数据安全：** 版本化 JSON、校验、规范化、异常恢复和显式 V1 导入/迁移。
+
+## 选择实现版本
+
+仓库提供两个独立的 V2 UI 模块。它们共享符号输入领域模型和编辑器中立动作设计，但 UI 技术栈与接入方式不同。**同一个编辑器界面应根据宿主 UI 技术选择其中一个实现**，不要为了显示同一个符号抽屉而同时依赖两个模块。
+
+| 对比项 | View V2 | Compose V2 |
+|---|---|---|
+| Gradle 模块 | `:zero-symbol-input-view-v2` | `:zero-symbol-input-view-v2-compose` |
+| UI 技术栈 | Android Views，支持 XML / 代码创建 View | 原生 Jetpack Compose、Foundation 和 Material 3 |
+| 主要入口 | `SymbolDrawerView` | `@Composable SymbolDrawer` |
+| 接入方式 | 放入 Activity/Fragment 布局或 View 容器 | 在现有 Compose 页面中调用 Composable |
+| UI 状态/生命周期模型 | 由传统 View 挂载和宿主 Activity/Fragment 管理 | Composition、重组、remember 和 effects；库 UI 不持有 Activity/Fragment/ViewModel |
+| 适用场景 | 已有 View/XML 编辑器和传统 Android 页面 | Compose 优先的编辑器和应用 |
+
+### View V2 模块简介
+
+View 版本是面向传统 Android View 界面的 V2 实现，提供可复用的符号抽屉 View，包括 ViewPager2 分组分页、可配置符号网格、抽屉手势与锚点、管理/设置界面、数据持久化以及 JSON 导入导出。宿主将 `SymbolDrawerView` 放入布局，再通过编辑器中立动作适配器连接当前编辑器。
+
+当宿主页面基于 XML、Activity/Fragment View 层级或已有 Android View 容器构建时，选择此模块。
+
+### Compose V2 模块简介
+
+Compose 版本是独立的原生 Compose artifact。符号抽屉、通用 Drawer 容器、分页、面板、管理和设置 UI 均使用 Compose UI/Foundation 与 Material 3 实现，而不是包装 View 版本的旧控件。它面向 Compose 页面，提供 `SymbolDrawer`、`DrawerContainer` 等 Composable 入口。
+
+Compose 模块不会通过 `AndroidView` / `AndroidViewBinding` 嵌入旧版符号抽屉；其 UI 层也不持有 Activity、Fragment、ViewModel 或 LifecycleOwner。Compose 本身仍然具有正常的 Composition 与 effect 生命周期，因此“零传统 View 生命周期耦合”不等于完全没有生命周期。
+
+当宿主页面使用 Jetpack Compose 构建时，选择此模块。编辑器操作仍由宿主适配器提供；阻塞式数据读写不应放在 Composable 函数体内。
+
+### 两个模块的共同边界
+
+两个模块都以编辑器中立为目标，不绑定某一种编辑器内核。宿主负责把受支持的动作映射到当前编辑器。两个 UI artifact 分别构建和发布，UI 类与接入 API 不能互换。选择依赖或复制接入代码前，应先阅读对应模块的专属指南。
 
 ## 架构概览
 
@@ -52,9 +83,11 @@ Zero Symbol Input View V2 是面向代码编辑器、文本编辑器和 IDE 的 
 
 仓库还包含独立的通用 Drawer 框架。它不是符号工具栏的替代实现：`DrawerContainer` 是功能中立的通用容器；`SymbolDrawerView` 继续使用自己的符号网格、ViewPager2 和符号交互管线。
 
-## 快速集成
+## 两种接入方式
 
-在根目录 `settings.gradle.kts` 中包含模块：
+### View V2 — Android View 接入
+
+在 settings.gradle.kts 中包含 View 模块：
 
 ```kotlin
 include(":zero-symbol-input-view-v2")
@@ -68,7 +101,7 @@ dependencies {
 }
 ```
 
-布局中添加控件：
+在 XML 布局中添加控件：
 
 ```xml
 <com.zerostudio.idea.widget.editor.symbolinput.v2.SymbolDrawerView
@@ -77,7 +110,7 @@ dependencies {
     android:layout_height="wrap_content" />
 ```
 
-连接宿主动作适配器：
+连接宿主动作适配器并加载符号分组：
 
 ```kotlin
 val actionHost: SymbolActionHost = createMyEditorActionHost()
@@ -96,7 +129,47 @@ drawer.onOpenSettingsListener = { openSettingsScreen() }
 drawer.reloadGroups()
 ```
 
-示例中的 `createMyEditorActionHost` 和编辑器实现由宿主负责。动作 API 是同步接口，应在编辑器要求的线程调用。
+### Compose V2 — Jetpack Compose 接入
+
+在 settings.gradle.kts 中包含独立的 Compose 模块：
+
+```kotlin
+include(":zero-symbol-input-view-v2-compose")
+```
+
+在 app 模块添加依赖：
+
+```kotlin
+dependencies {
+    implementation(project(":zero-symbol-input-view-v2-compose"))
+}
+```
+
+在现有 Compose 页面中调用 Composable：
+
+```kotlin
+@Composable
+fun EditorSymbolTools(
+    groups: List<SymbolGroup>,
+    onInsert: (SymbolEntry) -> Unit,
+    onOpenManager: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val drawerState = rememberSymbolDrawerState()
+
+    SymbolDrawer(
+        groups = groups,
+        state = drawerState,
+        onSymbolClick = onInsert,
+        onOpenManager = onOpenManager,
+        onOpenSettings = onOpenSettings
+    )
+}
+```
+
+符号数据和编辑器回调由宿主提供。阻塞式 I/O 应放在 Composable 函数之外；可以使用 Compose 模块的数据/Repository API，或由宿主持有状态对象负责加载和持久化。
+
+远程 Maven 接入时，必须使用与所选 UI 实现匹配的 artifact，不能把 View artifact 坐标用于 Compose 模块。具体依赖坐标和接入步骤分别见 [View V2 模块指南](zero-symbol-input-view-v2/README.md) 与 [Compose V2 模块指南](zero-symbol-input-view-v2-compose/README.md)。
 
 
 ## 远程 Maven SDK（JitPack）
@@ -187,7 +260,7 @@ com.zerostudio.idea.widget.editor.symbolinput.v2
 
 | 文档 | 说明 |
 |---|---|
-| [V2 模块 README](zero-symbol-input-view-v2/README.md) | 依赖、JitPack、集成和迁移 |
+| [View V2 模块 README](zero-symbol-input-view-v2/README.md) | Android View/XML 接入、JitPack、编辑器适配和迁移 |\n| [Compose V2 模块 README](zero-symbol-input-view-v2-compose/README.md) | 原生 Compose 接入、Composable API、状态与 UI 架构 |
 | [API 文档总目录](zero-symbol-input-view-v2/api-docs/README.md) | 完整 API 参考导航 |
 | [SymbolDrawerView API](zero-symbol-input-view-v2/api-docs/02-symbol-drawer-view.md) | 符号控件方法、回调和状态 |
 | [动作执行 API](zero-symbol-input-view-v2/api-docs/04-action-runtime.md) | Host、Executor、Registry、结果与取消 |
@@ -222,7 +295,7 @@ V1 紧凑 JSON 示例：
 
 ## 文档与接入指南
 
-- [V2 模块接入指南](zero-symbol-input-view-v2/README.md)：本地 Module、JitPack、Activity/Fragment、任意编辑器适配器、管理/设置及 JSON 互通。
+- [View V2 模块接入指南](zero-symbol-input-view-v2/README.md)：本地 Module、JitPack、XML/View、Activity/Fragment、任意编辑器适配器及 JSON 互通。\n- [Compose V2 模块接入指南](zero-symbol-input-view-v2-compose/README.md)：原生 Compose 抽屉、通用 Drawer、管理/设置 Composable、状态所有权和生命周期边界。
 - [API 文档总目录](zero-symbol-input-view-v2/api-docs/README.md)：完整公共 API、模型、动作运行时、抽屉交互和扩展框架。
 - [扩展注册框架](zero-symbol-input-view-v2/api-docs/12-extension-framework.md) 与[符号控件扩展 API 实战](zero-symbol-input-view-v2/api-docs/15-symbol-control-extension-api.md)：扩展现有控件，不创建平行控件。
 - [测试、发布与故障排查](zero-symbol-input-view-v2/api-docs/16-testing-release-troubleshooting.md)：仓库维护者使用的工程文档。
