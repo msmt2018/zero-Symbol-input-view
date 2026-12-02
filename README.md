@@ -4,7 +4,7 @@
 
 **A reusable symbol-input drawer and editor-neutral action framework for Android.**
 
-[简体中文](README_CN.md) · [API Documentation](zero-symbol-input-view-v2/api-docs/README.md) · [V2 Module Guide](zero-symbol-input-view-v2/README.md)
+[简体中文](README_CN.md) · [View V2 Guide](zero-symbol-input-view-v2/README.md) · [Compose V2 Guide](zero-symbol-input-view-v2-compose/README.md) · [View V2 API Documentation](zero-symbol-input-view-v2/api-docs/README.md) · [Compose V2 API Documentation](zero-symbol-input-view-v2-compose/api-docs/README.md)
 
 </p>
 
@@ -27,6 +27,37 @@ V2 is the primary integration path in this repository. The legacy V1 module rema
 - **Extensibility:** action handlers, custom cell renderers, group indicators, settings tabs/rows, themes, legacy group providers and lifecycle hooks.
 - **Adaptive layout:** compact/medium/expanded window handling and large-screen docking options.
 - **Data safety:** versioned JSON, validation, canonicalization, recovery handling and explicit V1 import/migration.
+
+## Choose an implementation
+
+This repository provides two independent V2 UI artifacts. They share the symbol-input domain and editor-neutral action concepts, but use different UI toolkits and integration models. **Choose one implementation for a given editor surface**; do not add both just to display the same drawer.
+
+| | View V2 | Compose V2 |
+|---|---|---|
+| Gradle module | `:zero-symbol-input-view-v2` | `:zero-symbol-input-view-v2-compose` |
+| UI stack | Android Views, XML / programmatic View integration | Native Jetpack Compose, Foundation and Material 3 |
+| Main entry point | `SymbolDrawerView` | `@Composable SymbolDrawer` |
+| Integration | Add a View to an Activity/Fragment layout or View container | Call composables from an existing Compose screen |
+| UI lifecycle model | Traditional View attachment and host Activity/Fragment ownership | Composition, recomposition, remember and effects; no Activity/Fragment/ViewModel ownership in the library UI |
+| Best fit | Existing View-based editors and applications | Compose-first editors and applications |
+
+### View V2 module
+
+The View implementation is the compatibility-oriented V2 UI module. It provides the symbol drawer as a reusable Android View, with ViewPager2 group paging, configurable symbol grid, drawer gestures and anchors, manager/settings surfaces, persistence and JSON import/export. The host places `SymbolDrawerView` in its layout and connects editor operations through the editor-neutral action host.
+
+Use this module when the host screen is View/XML based or when the application already manages its UI through Android Views.
+
+### Compose V2 module
+
+The Compose implementation is a separate, Compose-native artifact. Its symbol drawer, generic Drawer container, paging, panels, manager and settings UI are implemented with Compose UI/Foundation and Material 3 rather than wrapping the View implementation. It is designed for Compose-first screens and exposes composable entry points such as `SymbolDrawer` and `DrawerContainer`.
+
+The Compose module does not use `AndroidView` / `AndroidViewBinding` to embed the legacy drawer, and its UI layer does not own Activity, Fragment, ViewModel or LifecycleOwner instances. Compose still has its normal Composition and effect lifecycle; this is not a claim that the UI has no lifecycle at all.
+
+Use this module when the host screen is already built with Jetpack Compose. Keep editor-specific operations in the host adapter and keep blocking persistence work outside composable functions.
+
+### Shared concepts and boundaries
+
+Both modules are intended to keep symbol data and editor commands independent of a particular editor engine. The host is responsible for mapping supported operations to its active editor. The two UI artifacts are separately built and published; their UI classes and integration APIs are not interchangeable. Consult the module-specific guide before choosing dependencies or copying integration code.
 
 ## Architecture
 
@@ -52,9 +83,11 @@ Host Application
 
 The repository also contains a separate generic Drawer framework. It is not a replacement symbol toolbar: `DrawerContainer` is a function-neutral container, while `SymbolDrawerView` retains its own symbol grid, ViewPager2 and symbol interaction pipeline.
 
-## Quick integration
+## Integration paths
 
-Add the module:
+### View V2 — Android View integration
+
+Include the View module:
 
 ```kotlin
 // settings.gradle.kts
@@ -66,7 +99,7 @@ dependencies {
 }
 ```
 
-Add the view to a layout:
+Add the View to an XML layout:
 
 ```xml
 <com.zerostudio.idea.widget.editor.symbolinput.v2.SymbolDrawerView
@@ -75,10 +108,9 @@ Add the view to a layout:
     android:layout_height="wrap_content" />
 ```
 
-Connect the host action adapter:
+Connect the host action adapter and reload the symbol groups:
 
 ```kotlin
-val actionExecutor = SymbolActionExecutor()
 val actionHost: SymbolActionHost = createMyEditorActionHost()
 
 drawer.onSymbolActionListener =
@@ -95,7 +127,45 @@ drawer.onOpenSettingsListener = { openSettingsScreen() }
 drawer.reloadGroups()
 ```
 
-The sample adapter factory and editor implementation are host-owned. The action API is synchronous: call it on the thread required by your editor.
+### Compose V2 — Jetpack Compose integration
+
+Include the separate Compose module:
+
+```kotlin
+// settings.gradle.kts
+include(":zero-symbol-input-view-v2-compose")
+
+// app/build.gradle.kts
+dependencies {
+    implementation(project(":zero-symbol-input-view-v2-compose"))
+}
+```
+
+Call the composable from a Compose screen:
+
+```kotlin
+@Composable
+fun EditorSymbolTools(
+    groups: List<SymbolGroup>,
+    onInsert: (SymbolEntry) -> Unit,
+    onOpenManager: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val drawerState = rememberSymbolDrawerState()
+
+    SymbolDrawer(
+        groups = groups,
+        state = drawerState,
+        onSymbolClick = onInsert,
+        onOpenManager = onOpenManager,
+        onOpenSettings = onOpenSettings
+    )
+}
+```
+
+The host supplies symbol data and editor callbacks. Keep blocking I/O outside composable functions; use the Compose module's repository/data APIs or a host-owned state holder to load and persist data.
+
+For remote Maven consumption, use the artifact matching the selected UI implementation. See the [View V2 guide](zero-symbol-input-view-v2/README.md) and [Compose V2 guide](zero-symbol-input-view-v2-compose/README.md) for the module-specific dependency coordinates and integration details.
 
 
 ## Remote Maven SDK (JitPack)
@@ -186,7 +256,7 @@ Some new public package entry points are currently Kotlin typealiases to existin
 
 | Guide | Description |
 |---|---|
-| [V2 Module README](zero-symbol-input-view-v2/README.md) | Dependency setup, JitPack, integration and migration |
+| [View V2 Module README](zero-symbol-input-view-v2/README.md) | Android View integration, XML layout, JitPack, editor adapter and migration |\n| [Compose V2 Module README](zero-symbol-input-view-v2-compose/README.md) | Compose-native integration, composable APIs, state and UI architecture |
 | [API documentation index](zero-symbol-input-view-v2/api-docs/README.md) | Full API reference and navigation |
 | [SymbolDrawerView API](zero-symbol-input-view-v2/api-docs/02-symbol-drawer-view.md) | Symbol control methods, callbacks and state |
 | [Action runtime](zero-symbol-input-view-v2/api-docs/04-action-runtime.md) | Host, executor, registry, result and cancellation |
@@ -221,7 +291,7 @@ See [models and actions](zero-symbol-input-view-v2/api-docs/03-models-and-action
 
 ## Integration and API documentation
 
-- [V2 module integration guide](zero-symbol-input-view-v2/README.md): local module, JitPack, Activity/Fragment, editor adapters, management/settings and JSON exchange.
+- [View V2 module guide](zero-symbol-input-view-v2/README.md): local module, JitPack, XML/View integration, Activity/Fragment, editor adapters and JSON exchange.\n- [Compose V2 module guide](zero-symbol-input-view-v2-compose/README.md): Compose-native drawer, generic Drawer, manager/settings composables, state ownership and lifecycle boundaries.
 - [API documentation index](zero-symbol-input-view-v2/api-docs/README.md): public APIs, models, action runtime, drawer interaction and extension framework.
 - [Extension framework](zero-symbol-input-view-v2/api-docs/12-extension-framework.md) and [symbol-control extension guide](zero-symbol-input-view-v2/api-docs/15-symbol-control-extension-api.md): extend the existing control instead of creating a parallel implementation.
 - [Testing, release and troubleshooting](zero-symbol-input-view-v2/api-docs/16-testing-release-troubleshooting.md): repository-maintainer engineering reference.
