@@ -953,14 +953,37 @@ class SymbolDrawerView @JvmOverloads constructor(
         pager.layout(0, indicatorHeight, width, indicatorHeight + pager.measuredHeight)
     }
 
+    // ViewPager2's RecyclerView can fail to retain horizontal touch ownership on
+    // the API 21/22 platform implementation. Keep native ViewPager2 paging on
+    // newer releases, but provide a narrowly-scoped compatibility handoff here.
+    private var legacyHorizontalPagerGestureActive = false
+    private var legacyHorizontalPagerGestureStartX = 0f
+    private var legacyHorizontalPagerGestureDeltaX = 0f
+
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-        // Let ViewPager2 own horizontal paging. The drawer controller only
-        // intercepts after it has positively classified a vertical drag.
-        // This avoids replacing ViewPager2's nested-scroll/fling pipeline with
-        // a second, manually settled pager gesture.
-        return interactionController.onInterceptTouchEvent(event) { x, y ->
+        val legacyPagerFallback =
+            android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.LOLLIPOP_MR1 &&
+                (pager.adapter?.itemCount ?: 0) > 1
+
+        if (legacyPagerFallback && event.actionMasked == MotionEvent.ACTION_DOWN) {
+            legacyHorizontalPagerGestureStartX = event.x
+            legacyHorizontalPagerGestureDeltaX = 0f
+            legacyHorizontalPagerGestureActive = false
+        }
+
+        val wasHorizontalGestureLocked = interactionController.isHorizontalGestureLocked
+        val intercepted = interactionController.onInterceptTouchEvent(event) { x, y ->
             canScrollableDescendantScrollVertically(-1, x, y)
         }
+
+        if (legacyPagerFallback && !wasHorizontalGestureLocked &&
+            interactionController.isHorizontalGestureLocked
+        ) {
+            legacyHorizontalPagerGestureActive = true
+            legacyHorizontalPagerGestureDeltaX = event.x - legacyHorizontalPagerGestureStartX
+            return true
+        }
+        return intercepted
     }
 
     /**
@@ -1005,6 +1028,38 @@ class SymbolDrawerView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (legacyHorizontalPagerGestureActive) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    legacyHorizontalPagerGestureDeltaX =
+                        event.x - legacyHorizontalPagerGestureStartX
+                }
+                MotionEvent.ACTION_UP -> {
+                    val threshold = maxOf(
+                        pager.width * 0.15f,
+                        android.view.ViewConfiguration.get(context).scaledTouchSlop * 2f
+                    )
+                    val lastPage = (pager.adapter?.itemCount ?: 0) - 1
+                    when {
+                        legacyHorizontalPagerGestureDeltaX <= -threshold &&
+                            pager.currentItem < lastPage ->
+                            pager.setCurrentItem(pager.currentItem + 1, true)
+                        legacyHorizontalPagerGestureDeltaX >= threshold &&
+                            pager.currentItem > 0 ->
+                            pager.setCurrentItem(pager.currentItem - 1, true)
+                    }
+                    legacyHorizontalPagerGestureActive = false
+                    legacyHorizontalPagerGestureDeltaX = 0f
+                    interactionController.resetGesture()
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    legacyHorizontalPagerGestureActive = false
+                    legacyHorizontalPagerGestureDeltaX = 0f
+                    interactionController.resetGesture()
+                }
+            }
+            return true
+        }
         // Keep the controller's DOWN baseline even when this ViewGroup becomes
         // the touch target without a child. Replaying DOWN is idempotent when
         // onInterceptTouchEvent already observed it, and prevents a self-targeted
