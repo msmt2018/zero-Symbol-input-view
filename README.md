@@ -168,6 +168,18 @@ The host supplies symbol data and editor callbacks. Keep blocking I/O outside co
 For remote Maven consumption, use the artifact matching the selected UI implementation. See the [View V2 guide](zero-symbol-input-view-v2/README.md) and [Compose V2 guide](zero-symbol-input-view-v2-compose/README.md) for the module-specific dependency coordinates and integration details.
 
 
+### Compose V2 remote Maven dependency
+
+The Compose artifact is published separately from the View artifact. Add the JitPack repository as shown above, then declare:
+
+```kotlin
+dependencies {
+    implementation("com.github.msmt2018.zero-Symbol-input-view:zero-symbol-input-view-v2-compose:<published-tag>")
+}
+```
+
+Replace `<published-tag>` with a Git tag that has actually been published and verified by JitPack. The artifact ID is `zero-symbol-input-view-v2-compose`; do not use the View artifact ID for a Compose integration. This repository currently configures this publication through JitPack; do not assume it is available from Maven Central unless a separate Maven Central release has been completed.
+
 ## Remote Maven SDK (JitPack)
 
 You can consume V2 as a remote Android library without cloning this repository or copying the module into your project. The published artifact is hosted by JitPack.
