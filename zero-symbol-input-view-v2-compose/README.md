@@ -23,6 +23,41 @@ dependencies {
 
 外部 Maven 消费者必须使用 Compose artifact 实际发布的坐标与成功发布的版本；不能复用旧 View artifact 坐标。
 
+## JitPack 远程 Maven 导入
+
+Compose V2 使用独立 artifact，不复用 View V2 的 Maven 坐标。
+
+在宿主工程的 `settings.gradle.kts` 中添加 JitPack 仓库：
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://jitpack.io")
+    }
+}
+```
+
+在 app 模块的 `build.gradle.kts` 中添加 Compose 依赖：
+
+```kotlin
+dependencies {
+    implementation("com.github.msmt2018.zero-Symbol-input-view:zero-symbol-input-view-v2-compose:<published-tag>")
+}
+```
+
+将 `<published-tag>` 替换为已经创建且 JitPack 构建成功的 Git Tag。坐标组成如下：
+
+| 字段 | 值 |
+|---|---|
+| Repository | `https://jitpack.io` |
+| Group | `com.github.msmt2018.zero-Symbol-input-view` |
+| Artifact | `zero-symbol-input-view-v2-compose` |
+| Version | 已发布的 Git Tag |
+
+注意：当前 Gradle publication 配置指向 JitPack；这不代表 artifact 已经发布到 Maven Central。若要使用 Maven Central，需要另行配置并完成 Central Portal 发布。
+
 ## 符号抽屉
 
 ```kotlin
