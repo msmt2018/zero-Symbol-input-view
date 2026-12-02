@@ -23,6 +23,32 @@
  ******************************************************************************/
 package io.github.rosemoe.sora.app
 
+
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.zerostudio.idea.widget.editor.symbolinput.v2.SymbolDrawerToolbar
+
 import android.content.DialogInterface
 import android.graphics.Typeface
 import android.net.Uri
@@ -39,6 +65,8 @@ import android.view.View
 import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts.GetContent
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.savedstate.write
@@ -52,6 +80,7 @@ import io.github.rosemoe.sora.app.lsp.LspTestActivity
 import io.github.rosemoe.sora.app.lsp.LspTestJavaActivity
 import io.github.rosemoe.sora.app.tests.TestActivity
 import io.github.rosemoe.sora.app.tests.paged.PagedEditActivity
+import io.github.rosemoe.sora.app.tests.drawer.DrawerApiLabActivity
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.EditorKeyEvent
 import io.github.rosemoe.sora.event.InlayHintClickEvent
@@ -120,7 +149,7 @@ import java.io.FileOutputStream
 import java.lang.ref.WeakReference
 import java.util.zip.ZipFile
 import java.util.regex.PatternSyntaxException
-import android.zero.studio.widget.editor.symbolinput.*
+import com.zerostudio.idea.widget.editor.symbolinput.v2.action.SymbolActionHost
 
 
 /**
@@ -166,6 +195,17 @@ class MainActivity : AppCompatActivity() {
     private var searchOptions = SearchOptions(false, false)
     private var undo: MenuItem? = null
     private var redo: MenuItem? = null
+    private var pendingSymbolDocumentOpen: ((Uri?) -> Unit)? = null
+    private var pendingSymbolDocumentCreate: ((Uri?) -> Unit)? = null
+
+    private val openSymbolDocumentLauncher = registerForActivityResult(OpenDocument()) { uri ->
+        pendingSymbolDocumentOpen?.invoke(uri)
+        pendingSymbolDocumentOpen = null
+    }
+    private val createSymbolDocumentLauncher = registerForActivityResult(CreateDocument("application/json")) { uri ->
+        pendingSymbolDocumentCreate?.invoke(uri)
+        pendingSymbolDocumentCreate = null
+    }
 
 
 
@@ -173,72 +213,32 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         CrashHandler.INSTANCE.init(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
 
-        setSupportActionBar(binding.activityToolbar)
-        applyEdgeToEdge(this, binding.toolbarContainer, binding.root)
-
-        val typeface = Typeface.createFromAsset(assets, "JetBrainsMono-Regular.ttf")
-
-
-        // Setup Listeners
-        binding.apply {
-            btnGotoPrev.setOnClickListener(::gotoPrev)
-            btnGotoNext.setOnClickListener(::gotoNext)
-            btnReplace.setOnClickListener(::replace)
-            btnReplaceAll.setOnClickListener(::replaceAll)
-            searchOptions.setOnClickListener(::showSearchOptions)
-        }
-
-        // Configure symbol input view
-        // val inputView = binding.symbolInput
-        // inputView.bindEditor(binding.editor)
-        // inputView.addSymbols(SYMBOLS, SYMBOL_INSERT_TEXT)
-        // inputView.forEachButton { it.typeface = typeface }
-        val symbolInputView = findViewById<AdvancedSymbolInputView>(R.id.advanced_symbol_input)
-        symbolInputView.bindEditor(binding.editor)
-
-        // 设置点击 “...” (动作22) 的监听器，跳转到管理界面
-        symbolInputView.onOpenManagerListener = {
-            startActivity(Intent(this, SymbolManagerActivity::class.java))
-        }
-        
-
-        // Commit search when text changed
-        binding.searchEditor.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(charSequence: CharSequence, i: Int, i1: Int, i2: Int) {}
-            override fun onTextChanged(charSequence: CharSequence, i: Int, i1: Int, i2: Int) {}
-            override fun afterTextChanged(editable: Editable) {
-                tryCommitSearch()
-            }
-        })
-
-        // Search options
-        searchMenu = PopupMenu(this, binding.searchOptions)
-        searchMenu.inflate(R.menu.menu_search_options)
-        searchMenu.setOnMenuItemClickListener {
-            // Update option states
-            it.isChecked = !it.isChecked
-            if (it.isChecked) {
-                // Regex and whole word mode can not be both chose
-                when (it.itemId) {
-                    R.id.search_option_regex -> {
-                        searchMenu.menu.findItem(R.id.search_option_whole_word)!!.isChecked = false
-                    }
-
-                    R.id.search_option_whole_word -> {
-                        searchMenu.menu.findItem(R.id.search_option_regex)!!.isChecked = false
+        // The XML binding is retained only as a source for the existing CodeEditor
+        // widget and non-UI compatibility helpers. The Activity content itself is
+        // rendered by Compose; no XML root or legacy toolbar is attached.
+        (binding.editor.parent as? android.view.ViewGroup)?.removeView(binding.editor)
+        searchMenu = PopupMenu(this, View(this)).apply {
+            inflate(R.menu.menu_search_options)
+            setOnMenuItemClickListener { item ->
+                item.isChecked = !item.isChecked
+                if (item.isChecked) {
+                    when (item.itemId) {
+                        R.id.search_option_regex ->
+                            menu.findItem(R.id.search_option_whole_word)?.isChecked = false
+                        R.id.search_option_whole_word ->
+                            menu.findItem(R.id.search_option_regex)?.isChecked = false
                     }
                 }
+                computeSearchOptions()
+                tryCommitSearch()
+                true
             }
-            // Update search options and commit search with the new options
-            computeSearchOptions()
-            tryCommitSearch()
-            true
         }
 
-        // Configure editor
-        binding.editor.apply {
+        val editor = binding.editor
+        val typeface = Typeface.createFromAsset(assets, "JetBrainsMono-Regular.ttf")
+        editor.apply {
             registerInlayHintRenderers(
                 TextInlayHintRenderer.DefaultInstance,
                 ColorInlayHintRenderer.DefaultInstance
@@ -247,99 +247,99 @@ class MainActivity : AppCompatActivity() {
             props.stickyScroll = true
             setLineSpacing(2f, 1.1f)
             nonPrintablePaintingFlags =
-                CodeEditor.FLAG_DRAW_WHITESPACE_LEADING or CodeEditor.FLAG_DRAW_LINE_SEPARATOR or CodeEditor.FLAG_DRAW_WHITESPACE_IN_SELECTION or CodeEditor.FLAG_DRAW_SOFT_WRAP
-            // Update display dynamically
-            // Use CodeEditor#subscribeEvent to add listeners of different events to editor
+                CodeEditor.FLAG_DRAW_WHITESPACE_LEADING or
+                    CodeEditor.FLAG_DRAW_LINE_SEPARATOR or
+                    CodeEditor.FLAG_DRAW_WHITESPACE_IN_SELECTION or
+                    CodeEditor.FLAG_DRAW_SOFT_WRAP
             subscribeAlways<SelectionChangeEvent> { updatePositionText() }
             subscribeAlways<PublishSearchResultEvent> { updatePositionText() }
             subscribeAlways<ContentChangeEvent> {
-                postDelayedInLifecycle(
-                    ::updateBtnState,
-                    50
-                )
+                postDelayedInLifecycle(::updateBtnState, 50)
             }
-            subscribeAlways<SideIconClickEvent> {
-                toast(R.string.tip_side_icon)
-            }
-            subscribeAlways<InlayHintClickEvent> {
-                toast(R.string.tip_inlay_hint)
-            }
+            subscribeAlways<SideIconClickEvent> { toast(R.string.tip_side_icon) }
+            subscribeAlways<InlayHintClickEvent> { toast(R.string.tip_inlay_hint) }
             subscribeAlways<TextSizeChangeEvent> { event ->
-                Log.d(
-                    TAG,
-                    "TextSizeChangeEvent onReceive() called with: oldTextSize = [${event.oldTextSize}], newTextSize = [${event.newTextSize}]"
-                )
+                Log.d(TAG, "TextSizeChangeEvent: " + event.oldTextSize + " -> " + event.newTextSize)
             }
-
             subscribeAlways<KeyBindingEvent> { event ->
                 if (event.eventType == EditorKeyEvent.Type.DOWN) {
-                    toast(
-                        "Keybinding event: " + generateKeybindingString(event),
-                        Toast.LENGTH_LONG
-                    )
+                    toast("Keybinding event: " + generateKeybindingString(event), Toast.LENGTH_LONG)
                 }
             }
-
             searcher.replaceOptions = EditorSearcher.ReplaceOptions(true)
-            // Handle span interactions
             EditorSpanInteractionHandler(this)
-            getComponent<EditorAutoCompletion>()
-                .setEnabledAnimation(true)
+            getComponent<EditorAutoCompletion>().setEnabledAnimation(true)
         }
 
-        // Load textmate themes and grammars
         setupTextmate()
-
-        // Load monarch themes and grammars
         setupMonarch()
-
-        // Before using Textmate Language, TextmateColorScheme should be applied
         ensureTextmateTheme()
-
-        // Set editor language to textmate Java
-        val editor = binding.editor
-        val language = TextMateLanguage.create(
-            "source.java", true
-        )
-        editor.setEditorLanguage(language)
+        editor.setEditorLanguage(TextMateLanguage.create("source.java", true))
 
         val savedText = savedInstanceState?.getString("text")
         if (savedText != null) {
             val textSize = savedInstanceState.getFloat("font.size")
-            if (textSize > 0f) {
-                editor.textSizePx = textSize
-            }
+            if (textSize > 0f) editor.textSizePx = textSize
             editor.setText(savedText)
             val left = savedInstanceState.getInt("position.left").coerceIn(0, editor.text.length)
             val right = savedInstanceState.getInt("position.right").coerceIn(0, editor.text.length)
             val leftPos = editor.text.indexer.getCharPosition(left.coerceAtMost(right))
             val rightPos = editor.text.indexer.getCharPosition(right.coerceAtLeast(left))
-            editor.setSelectionRegion(
-                leftPos.line,
-                leftPos.column,
-                rightPos.line,
-                rightPos.column,
-                false
-            )
-            editor.scroller.startScroll(
-                savedInstanceState.getInt("scroll.x"),
-                savedInstanceState.getInt("scroll.y"),
-                0,
-                0,
-                0
-            )
+            editor.setSelectionRegion(leftPos.line, leftPos.column, rightPos.line, rightPos.column, false)
+            editor.scroller.startScroll(savedInstanceState.getInt("scroll.x"), savedInstanceState.getInt("scroll.y"), 0, 0, 0)
             editor.scroller.abortAnimation()
             editor.postInvalidate()
         } else {
-            // Open assets file
             openAssetsFile("samples/sample.txt")
         }
-
         updatePositionText()
         updateBtnState()
-
-        switchThemeIfRequired(this, binding.editor)
+        switchThemeIfRequired(this, editor)
         computeSearchOptions()
+
+        val actionHost = SoraCodeEditorSymbolActionHost(editor) {
+            // The Compose drawer routes the built-in OpenManager action to its
+            // native manager surface; this host callback remains a safe fallback.
+            Toast.makeText(this, "请从符号抽屉打开符号管理", Toast.LENGTH_SHORT).show()
+        }
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContent {
+            androidx.compose.material3.MaterialTheme {
+                MainActivityComposeContent(
+                    editor = editor,
+                    onSearchChanged = { query ->
+                        binding.searchEditor.setText(query)
+                        tryCommitSearch()
+                    },
+                    onReplaceChanged = { replacement -> binding.replaceEditor.setText(replacement) },
+                    onNext = { runCatching { editor.searcher.gotoNext() } },
+                    onPrevious = { runCatching { editor.searcher.gotoPrevious() } },
+                    onReplace = { runCatching { editor.searcher.replaceCurrentMatch(binding.replaceEditor.text.toString()) } },
+                    onReplaceAll = { runCatching { editor.searcher.replaceAll(binding.replaceEditor.text.toString()) } },
+                    onUndo = { editor.undo(); updateBtnState() },
+                    onRedo = { editor.redo(); updateBtnState() },
+                    onFormat = { editor.formatCodeAsync() },
+                    onChooseLanguage = ::chooseLanguage,
+                    onChooseTheme = ::chooseTheme,
+                    onOpenLogs = ::openLogs,
+                    onLoadLargeFile = { openAssetsFile("samples/big_sample.txt") },
+                    onMenuAction = { itemId ->
+                        val menuHost = PopupMenu(this, View(this))
+                        menuHost.inflate(R.menu.menu_main)
+                        menuHost.menu.findItem(itemId)?.let(::onOptionsItemSelected)
+                    },
+                    actionHost = actionHost,
+                    requestOpenDocument = { callback ->
+                        pendingSymbolDocumentOpen = callback
+                        openSymbolDocumentLauncher.launch(arrayOf("application/json"))
+                    },
+                    requestCreateDocument = { fileName, callback ->
+                        pendingSymbolDocumentCreate = callback
+                        createSymbolDocumentLauncher.launch(fileName)
+                    }
+                )
+            }
+        }
     }
 
     /**
@@ -698,6 +698,7 @@ class MainActivity : AppCompatActivity() {
         val id = item.itemId
         val editor = binding.editor
         when (id) {
+            R.id.open_drawer_api_lab -> startActivity(Intent(this, DrawerApiLabActivity::class.java))
             R.id.open_test_activity -> startActivity<TestActivity>()
             R.id.open_paged_edit -> startActivity<PagedEditActivity>()
             R.id.open_lsp_activity -> {
@@ -1184,10 +1185,232 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        findViewById<AdvancedSymbolInputView>(R.id.advanced_symbol_input)?.apply {
-            refreshData()
-            onHostResume()
-        }
     }
 
+}
+
+@Composable
+private fun MainActivityComposeContent(
+    editor: CodeEditor,
+    onSearchChanged: (String) -> Unit,
+    onReplaceChanged: (String) -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onReplace: () -> Unit,
+    onReplaceAll: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onFormat: () -> Unit,
+    onChooseLanguage: () -> Unit,
+    onChooseTheme: () -> Unit,
+    onOpenLogs: () -> Unit,
+    onLoadLargeFile: () -> Unit,
+    onMenuAction: (Int) -> Unit,
+    actionHost: SymbolActionHost,
+    requestOpenDocument: (((Uri?) -> Unit) -> Unit),
+    requestCreateDocument: ((String, (Uri?) -> Unit) -> Unit)
+) {
+    var search by remember { mutableStateOf("") }
+    var replacement by remember { mutableStateOf("") }
+    var showSearchPanel by remember { mutableStateOf(false) }
+    var overflowMenuExpanded by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        // Keep the editor's original compact action-bar structure: primary
+        // actions remain in the toolbar, while secondary commands live in the
+        // overflow menu instead of occupying permanent full-width rows.
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Button(onClick = onUndo) { Text("撤销") }
+            Button(onClick = onRedo) { Text("重做") }
+            androidx.compose.material3.TextButton(onClick = { showSearchPanel = !showSearchPanel }) {
+                Text(if (showSearchPanel) "关闭搜索" else "搜索")
+            }
+            androidx.compose.foundation.layout.Box {
+                androidx.compose.material3.TextButton(onClick = { overflowMenuExpanded = true }) {
+                    Text("更多 ⋮")
+                }
+                androidx.compose.material3.DropdownMenu(
+                    expanded = overflowMenuExpanded,
+                    onDismissRequest = { overflowMenuExpanded = false }
+                ) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("格式化") },
+                        onClick = { overflowMenuExpanded = false; onFormat() }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("选择语言") },
+                        onClick = { overflowMenuExpanded = false; onChooseLanguage() }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换主题") },
+                        onClick = { overflowMenuExpanded = false; onChooseTheme() }
+                    )
+                    // Symbol settings are opened from the toolbar's own indicator.
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("打开调试文档") },
+                        onClick = { overflowMenuExpanded = false; onLoadLargeFile() }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("查看日志") },
+                        onClick = { overflowMenuExpanded = false; onOpenLogs() }
+                    )
+                    androidx.compose.material3.HorizontalDivider()
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("光标移至行尾") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.goto_end) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("光标上移") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.move_up) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("光标下移") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.move_down) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("光标左移") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.move_left) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("光标右移") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.move_right) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("光标移至行首") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.home) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("光标移至文档末尾") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.end) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换自动换行") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.text_wordwrap) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换行号显示") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.editor_line_number) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换软键盘") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.softKbdEnabled) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换硬键盘时隐藏软键盘") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.disableSoftKbdOnHardKbd) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("固定行号面板") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.ln_panel_fixed) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("行号面板跟随滚动") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.ln_panel_follow) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换行号固定显示") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.pin_line_number) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换放大镜") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.magnifier) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换 ICU") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.useIcu) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换补全动画") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.completionAnim) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("清理崩溃日志") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.clear_logs) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("启动搜索操作模式") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.search_am) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换语言") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.switch_language) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换配色方案") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.switch_colors) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("切换字体") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.switch_typeface) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("抽屉 API 测试") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.open_drawer_api_lab) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("打开测试 Activity") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.open_test_activity) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("分页编辑测试") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.open_paged_edit) }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("LSP 测试") },
+                        onClick = { overflowMenuExpanded = false; onMenuAction(R.id.open_lsp_activity) }
+                    )
+                }
+            }
+        }
+        if (showSearchPanel) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it; onSearchChanged(it) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        label = { Text("搜索内容") }
+                    )
+                    OutlinedTextField(
+                        value = replacement,
+                        onValueChange = { replacement = it; onReplaceChanged(it) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        label = { Text("替换为") }
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    androidx.compose.material3.TextButton(onClick = onPrevious) { Text("上一个") }
+                    androidx.compose.material3.TextButton(onClick = onNext) { Text("下一个") }
+                    androidx.compose.material3.TextButton(onClick = onReplace) { Text("替换") }
+                    androidx.compose.material3.TextButton(onClick = onReplaceAll) { Text("全部替换") }
+                }
+            }
+        }
+        AndroidView(
+            factory = { editor },
+            modifier = Modifier.fillMaxWidth().weight(1f)
+        )
+        SymbolDrawerToolbar(
+            modifier = Modifier.fillMaxWidth(),
+            actionHost = actionHost,
+            requestOpenDocument = requestOpenDocument,
+            requestCreateDocument = requestCreateDocument,
+            onActionFailure = { _, _, result ->
+                Toast.makeText(
+                    editor.context,
+                    "符号动作执行失败：$result",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+        Spacer(Modifier.height(4.dp))
+    }
 }

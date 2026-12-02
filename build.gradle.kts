@@ -24,8 +24,6 @@
 
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.CommonExtension
-import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
-import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidExtension
 
@@ -33,7 +31,6 @@ plugins {
     id("build-logic.root-project")
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
-    alias(libs.plugins.publish) apply false
 }
 
 buildscript {
@@ -42,11 +39,16 @@ buildscript {
     }
 }
 
-val highApiProjects = arrayOf("editor-lsp")
+val highApiProjects = arrayOf("editor-lsp", "app")
 
 fun Project.configureAndroidAndKotlin() {
     extensions.findByType<CommonExtension>()?.apply {
-        compileSdk { version = release(Versions.compileSdkVersion) }
+        compileSdk {
+            version = release(Versions.compileSdkVersion) {
+                // Compose BOM 2026.11.01 resolves Compose 1.13.0, which requires Android API 37.1.
+                minorApiLevel = 1
+            }
+        }
         buildToolsVersion = Versions.buildToolsVersion
 
         defaultConfig.apply {
@@ -90,22 +92,6 @@ subprojects {
         configureAndroidAndKotlin()
     }
 
-    plugins.withId("com.vanniktech.maven.publish.base") {
-        configure<MavenPublishBaseExtension> {
-            pomFromGradleProperties()
-            publishToMavenCentral()
-            signAllPublications()
-            if ("editor-bom" != this@subprojects.name) {
-                configure(
-                    AndroidSingleVariantLibrary(
-                        variant = "release",
-                        sourcesJar = true,
-                        publishJavadocJar = false
-                    )
-                )
-            }
-        }
-    }
 }
 
 tasks.register<Delete>("clean").configure {

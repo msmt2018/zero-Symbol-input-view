@@ -28,6 +28,14 @@ plugins {
 
 repositories {
     google()
+    // Google-hosted Maven Central mirror avoids shared-runner HTTP 429 throttling.
+    maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    // The included build resolves Kotlin Gradle plugin transitive artifacts
+    // independently from the root project's repositories. Keep the same
+    // public mirrors here so Maven Central throttling (HTTP 429) does not
+    // prevent convention-plugin configuration on clean emulator runners.
+    maven("https://maven.aliyun.com/repository/gradle-plugin")
+    maven("https://maven.aliyun.com/repository/public")
     gradlePluginPortal()
     mavenCentral()
 }

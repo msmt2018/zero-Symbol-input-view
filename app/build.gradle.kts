@@ -24,7 +24,10 @@
 
 plugins {
     id("com.android.application")
+    alias(libs.plugins.kotlin.compose)
 }
+
+val appSigningConfig = AppSigning.getAppSigningConfigOptional(project)
 
 android {
     namespace = "io.github.rosemoe.sora.app"
@@ -35,24 +38,41 @@ android {
     }
 
     signingConfigs {
-        AppSigning.getAppSigningConfigOptional(project)
-            .onSuccess {
-                create("general") {
-                    storeFile = it.storeFile
-                    storePassword = it.storePassword
-                    keyAlias = it.keyAlias
-                    keyPassword = it.keyPassword
+        // This key is intentionally public and DEBUG-ONLY. It gives local and
+        // CI debug APKs the same certificate; never use it for release builds.
+        create("stableDebug") {
+            storeFile = rootProject.file("app/keys/zerostudio-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            enableV1Signing = true
+            enableV2Signing = true
+        }
 
-                    enableV1Signing = true
-                    enableV2Signing = true
-                }
-
-                buildTypes.forEach { buildType ->
-                    buildType.signingConfig = signingConfigs.getByName("general")
-                }
-            }.onFailure {
-                logger.error("Failed to get signing config. Signing configuration is left as is.")
+        appSigningConfig.onSuccess {
+            create("general") {
+                storeFile = it.storeFile
+                storePassword = it.storePassword
+                keyAlias = it.keyAlias
+                keyPassword = it.keyPassword
+                enableV1Signing = true
+                enableV2Signing = true
             }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("stableDebug")
+        }
+        // A real private keystore is required to sign release APKs. When it is
+        // not configured, the release variant remains unsigned rather than
+        // silently receiving a machine-specific debug certificate.
+        appSigningConfig.onSuccess {
+            getByName("release") {
+                signingConfig = signingConfigs.getByName("general")
+            }
+        }
     }
 
     for (buildType in buildTypes) {
@@ -72,6 +92,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        compose = true
     }
 
     packaging {
@@ -88,6 +109,15 @@ android {
 }
 
 dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    implementation(composeBom)
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation(projects.zeroSymbolInputViewV2Compose)
+
     // Desugar
     coreLibraryDesugaring(libs.desugar)
 
@@ -106,7 +136,6 @@ dependencies {
     implementation(projects.editorLsp)
     implementation(projects.languageTreesitter)
     implementation(projects.onigurumaNative)
-    implementation(projects.zeroSymbolInputView)
 
     // Tree-sitter languages
     implementation(libs.tree.sitter.java)
