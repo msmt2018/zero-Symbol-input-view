@@ -163,7 +163,8 @@ internal val SymbolManagerAutoScrollElapsedSecondsKey = SemanticsPropertyKey<Flo
 
 private data class LongPressRecognition(
     val anchor: PointerInputChange,
-    val pendingChange: PointerInputChange?
+    val pendingChange: PointerInputChange?,
+    val pendingEventType: PointerEventType? = null
 )
 
 private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
@@ -175,17 +176,27 @@ private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
     // Do not wrap awaitPointerEvent in withTimeoutOrNull here. Cancelling an
     // in-flight pointer-event await at the timeout boundary can consume/drop
     // the very MOVE event that should start the drag. Instead, evaluate the
-    // event's monotonic uptime when the next event arrives. A stationary hold
-    // needs no drag state until movement begins; an UP without movement simply
-    // ends the gesture.
+    // event's monotonic uptime when the next event arrives. Test and platform
+    // dispatchers may coalesce the final MOVE with UP, so preserve that release
+    // event when the hold has already crossed the long-press threshold.
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+        val elapsedMillis = change.uptimeMillis - down.uptimeMillis
+
         if (!change.pressed) {
-            return null
+            val movedAfterHold = change.position != latestChange.position
+            return if (elapsedMillis >= timeoutMillis && movedAfterHold) {
+                LongPressRecognition(
+                    anchor = latestChange,
+                    pendingChange = change,
+                    pendingEventType = event.type
+                )
+            } else {
+                null
+            }
         }
 
-        val elapsedMillis = change.uptimeMillis - down.uptimeMillis
         val movedBeyondSlop =
             (change.position - down.position).getDistance() > viewConfiguration.touchSlop
 
@@ -193,7 +204,8 @@ private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
             val pending = change.takeIf { it.position != latestChange.position }
             return LongPressRecognition(
                 anchor = latestChange,
-                pendingChange = pending
+                pendingChange = pending,
+                pendingEventType = event.type
             )
         }
         if (movedBeyondSlop) {
@@ -1128,13 +1140,15 @@ fun SymbolDrawerManagerScreen(
                                             // viewport consumes movement before LazyGrid, pager,
                                             // or child controls can claim the gesture.
                                             var pendingDragChange = longPressRecognition.pendingChange
+                                            var pendingDragEventType = longPressRecognition.pendingEventType
                                             while (true) {
                                                 val change: PointerInputChange
                                                 val eventType: PointerEventType
                                                 if (pendingDragChange != null) {
                                                     change = pendingDragChange
                                                     pendingDragChange = null
-                                                    eventType = PointerEventType.Move
+                                                    eventType = pendingDragEventType ?: PointerEventType.Move
+                                                    pendingDragEventType = null
                                                 } else {
                                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                                     eventType = event.type
@@ -1149,6 +1163,21 @@ fun SymbolDrawerManagerScreen(
                                                     // false for the pre-consumed cancellation transition.
                                                     val isNormalRelease =
                                                         eventType == PointerEventType.Release && change.changedToUp()
+                                                    if (eventType == PointerEventType.Release &&
+                                                        change.position != pointerPosition
+                                                    ) {
+                                                        pointerPosition = change.position
+                                                        dragTranslationYPx =
+                                                            pointerPosition.y - dragStartPointerPosition.y
+                                                        dragTranslationSamples =
+                                                            dragTranslationSamples + dragTranslationYPx
+                                                        dragPointerPosition = pointerPosition
+                                                        val currentItemOffset = symbolListState.layoutInfo.visibleItemsInfo
+                                                            .firstOrNull { it.key == symbolId }?.offset
+                                                        lastDraggedItemTranslationYPx = currentItemOffset?.let {
+                                                            pointerPosition.y - it.y - dragTouchOffset.y
+                                                        } ?: dragTranslationYPx
+                                                    }
                                                     change.consume()
                                                     if (isNormalRelease) {
                                                         pointerPosition = change.position
