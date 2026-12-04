@@ -85,6 +85,19 @@ subprojects {
     group = "io.github.rosemoe"
     version = Versions.artifactVersion
 
+    // LSP4J 1.0.0 declares Gson as the dynamic range [2.9.1, 3.0).
+    // Resolving that range forces Gradle to fetch Maven Central's version
+    // metadata, which is frequently rate-limited (HTTP 429) on shared CI
+    // runners. Pin the already catalogued Gson version before resolution so
+    // builds use a deterministic artifact and do not enumerate remote versions.
+    configurations.configureEach {
+        resolutionStrategy.dependencySubstitution {
+            substitute(module("com.google.code.gson:gson"))
+                .using(module("com.google.code.gson:gson:2.15.0"))
+                .because("Use the catalogued Gson version instead of LSP4J's dynamic version range")
+        }
+    }
+
     plugins.withId("com.android.application") {
         configureAndroidAndKotlin()
     }
