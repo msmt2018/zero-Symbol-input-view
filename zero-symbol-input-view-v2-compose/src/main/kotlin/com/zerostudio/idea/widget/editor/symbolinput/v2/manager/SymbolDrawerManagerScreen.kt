@@ -1225,7 +1225,11 @@ fun SymbolDrawerManagerScreen(
                                                     if (isNormalRelease) {
                                                         pointerPosition = change.position
                                                         dragPointerPosition = pointerPosition
-                                                        updateReorderTarget()
+                                                        updateReorderTarget(
+
+                                                            frameTimeNanos = change.uptimeMillis * 1_000_000L
+
+                                                        )
                                                         releasedNormally = true
                                                     }
                                                     break
