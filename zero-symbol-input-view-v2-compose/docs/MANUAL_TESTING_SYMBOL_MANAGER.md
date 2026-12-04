@@ -185,6 +185,8 @@ DR-011 至 DR-015、DR-101 至 DR-114、DR-202 至 DR-214 必须在真机或触�
 - [Lazy lists and grids — Jetpack Compose](https://developer.android.com/develop/ui/compose/lists)：使用 Lazy 布局、观察可见项与滚动状态、控制滚动位置。
 - [LazyGridState API](https://developer.android.com/reference/kotlin/androidx/compose/foundation/lazy/grid/LazyGridState)：`layoutInfo`、可见 item 与滚动状态。官方特别提示 `layoutInfo` 每次滚动/重新测量都会更新，不应不加控制地在 composition 中直接读取并引发重组循环。
 - [LazyGridLayoutInfo API](https://developer.android.com/reference/kotlin/androidx/compose/foundation/lazy/grid/LazyGridLayoutInfo)：`visibleItemsInfo`、`viewportStartOffset`、`viewportEndOffset` 和 viewport 尺寸。
+- [Drag, swipe, and fling — Jetpack Compose](https://developer.android.com/develop/ui/compose/touch-input/pointer-input/drag-swipe-fling)：官方说明 `draggable` 适合单方向拖动；需要完整控制手势生命周期时使用 `pointerInput`。长按后对 LazyGrid item 做二维重排属于自定义手势场景。
+- [ScrollableState API](https://developer.android.com/reference/kotlin/androidx/compose/foundation/gestures/ScrollableState)：通过 `scroll`/`scrollBy` 执行受协调的滚动；官方明确提示不要手动使用 `dispatchRawDelta` 来实现常规滚动交互。
 - [Test your Compose layout](https://developer.android.com/develop/ui/compose/testing)：语义节点、用户操作、同步与时间控制。
 
 官方原则与本项目的核对重点：优先采用高层手势 API；只有“长按后拖动”这类组合手势才需要自定义 pointer input；自定义处理必须明确 hit-test、事件消费和取消路径。LazyGrid 的 item offset 是布局信息，使用时必须与 pointerInput 的坐标空间一致；自动滚动应受视口边界、帧时间和速度上限约束。
