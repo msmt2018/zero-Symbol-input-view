@@ -84,11 +84,11 @@ class SymbolDrawerDragPolicyTest {\n    @Test fun edgeAutoScrollIsZeroOutsideThe
         ), 0.001f)
     }
 
-    @Test fun reorderStepCannotJumpAcrossSeveralGridRowsOrColumns() {
-        assertEquals(4, SymbolDrawerDragPolicy.limitReorderStep(
+    @Test fun reorderStepAlwaysMovesExactlyOneAdjacentItem() {
+        assertEquals(1, SymbolDrawerDragPolicy.limitReorderStep(
             itemCount = 20, fromIndex = 0, requestedIndex = 15, maxStep = 4
         ))
-        assertEquals(7, SymbolDrawerDragPolicy.limitReorderStep(
+        assertEquals(9, SymbolDrawerDragPolicy.limitReorderStep(
             itemCount = 20, fromIndex = 10, requestedIndex = 2, maxStep = 3
         ))
         assertEquals(null, SymbolDrawerDragPolicy.limitReorderStep(
@@ -96,6 +96,43 @@ class SymbolDrawerDragPolicyTest {\n    @Test fun edgeAutoScrollIsZeroOutsideThe
         ))
     }
 
+
+
+    @Test fun edgeCadenceGetsFasterDeeperIntoTheEdgeAndWhileHeld() {
+        val viewport = 800f
+        val edge = 120f
+        val shallow = SymbolDrawerDragPolicy.edgeScrollIntervalSeconds(
+            pointerY = 110f, viewportHeight = viewport, edgeSize = edge, edgeHoldSeconds = 1f
+        )
+        val middle = SymbolDrawerDragPolicy.edgeScrollIntervalSeconds(
+            pointerY = 60f, viewportHeight = viewport, edgeSize = edge, edgeHoldSeconds = 1f
+        )
+        val deep = SymbolDrawerDragPolicy.edgeScrollIntervalSeconds(
+            pointerY = 0f, viewportHeight = viewport, edgeSize = edge, edgeHoldSeconds = 1f
+        )
+        assertTrue(shallow > middle)
+        assertTrue(middle > deep)
+        assertEquals(0.1f, deep, 0.001f)
+
+        val rampStart = SymbolDrawerDragPolicy.edgeScrollIntervalSeconds(
+            pointerY = 0f, viewportHeight = viewport, edgeSize = edge, edgeHoldSeconds = 0f
+        )
+        assertEquals(2f, rampStart, 0.001f)
+        assertTrue(rampStart > deep)
+    }
+
+    @Test fun edgeVelocityUsesActualItemHeightAndDirection() {
+        val down = SymbolDrawerDragPolicy.edgeAutoScrollVelocityForDrag(
+            pointerY = 800f, viewportHeight = 800f, edgeSize = 120f,
+            itemExtentPx = 80f, edgeHoldSeconds = 1f
+        )
+        val up = SymbolDrawerDragPolicy.edgeAutoScrollVelocityForDrag(
+            pointerY = 0f, viewportHeight = 800f, edgeSize = 120f,
+            itemExtentPx = 80f, edgeHoldSeconds = 1f
+        )
+        assertEquals(800f, down, 0.1f)
+        assertEquals(-800f, up, 0.1f)
+    }
 
     @Test fun upwardGestureExpandsOnlyWhileBelowExpandedHeight() {
         assertFalse(SymbolDrawerDragPolicy.shouldInterceptVerticalDrag(
