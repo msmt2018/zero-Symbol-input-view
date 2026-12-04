@@ -49,7 +49,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SymbolDrawerDragPolicyTest {\n    @Test fun edgeAutoScrollIsZeroOutsideTheEdgeZonesAndRampsUpMonotonically() {
+class SymbolDrawerDragPolicyTest {
+    @Test fun edgeAutoScrollIsZeroOutsideTheEdgeZonesAndRampsUpMonotonically() {
         val edge = 88f
         val viewport = 800f
         val maxSpeed = 420f
