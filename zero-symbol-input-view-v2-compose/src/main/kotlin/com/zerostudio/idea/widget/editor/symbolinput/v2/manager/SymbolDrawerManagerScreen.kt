@@ -753,6 +753,10 @@ fun SymbolDrawerManagerScreen(
                 dragWorkingOrder = null
                 dragWorkingGroupId = null
                 draggingSymbolId = null
+                draggedSymbolSnapshot = null
+                draggedItemSize = IntSize.Zero
+                dragPointerPosition = Offset.Zero
+                dragTouchOffset = Offset.Zero
             }
         }
 
