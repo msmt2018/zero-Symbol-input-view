@@ -124,6 +124,8 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.zerostudio.idea.widget.editor.symbolinput.v2.compose.R
 import com.zerostudio.idea.widget.editor.symbolinput.v2.adaptive.AdaptiveContentLayoutResolver
 import com.zerostudio.idea.widget.editor.symbolinput.v2.adaptive.WindowAdaptiveInfo
@@ -157,6 +159,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Projects an in-flight reorder into the preview without mutating persisted groups.
@@ -278,8 +281,8 @@ fun SymbolDrawerManagerScreen(
     var favoritesDialog by remember { mutableStateOf(false) }
     var recentDialog by remember { mutableStateOf(false) }
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
-    var dragInputCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var dragGridCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var draggedSymbolSnapshot by remember { mutableStateOf<SymbolEntry?>(null) }
+    var draggedItemSize by remember { mutableStateOf(IntSize.Zero) }
     var dragPointerPosition by remember { mutableStateOf(Offset.Zero) }
     var dragTouchOffset by remember { mutableStateOf(Offset.Zero) }
     var dragTranslationYPx by remember { mutableStateOf(0f) }
@@ -901,6 +904,15 @@ fun SymbolDrawerManagerScreen(
                 ) { page ->
                 val group = groups[page]
                 val symbolListState = rememberLazyGridState()
+                // Pager pages can be composed simultaneously. Coordinate references
+                // must be page-local; shared references can be overwritten by an
+                // off-screen neighbor and corrupt first-item hit testing.
+                val pageInputCoordinates = remember(group.id) {
+                    arrayOfNulls<LayoutCoordinates>(1)
+                }
+                val pageGridCoordinates = remember(group.id) {
+                    arrayOfNulls<LayoutCoordinates>(1)
+                }
                 val pageVisibleSymbols = remember(
                     group,
                     searchQuery,
@@ -989,7 +1001,7 @@ fun SymbolDrawerManagerScreen(
                     } else {
                         Box(
                             Modifier.fillMaxWidth().weight(1f)
-                                .onGloballyPositioned { dragInputCoordinates = it }
+                                .onGloballyPositioned { pageInputCoordinates[0] = it }
                                 .semantics {
                                     testTag = "symbol-manager-grid-${group.id}"
                                     // Keep semantics available even when reordering temporarily moves
@@ -1013,8 +1025,8 @@ fun SymbolDrawerManagerScreen(
                                         pass = PointerEventPass.Initial
                                     )
                                     fun toGridPosition(position: Offset): Offset {
-                                        val inputCoordinates = dragInputCoordinates
-                                        val gridCoordinates = dragGridCoordinates
+                                        val inputCoordinates = pageInputCoordinates[0]
+                                        val gridCoordinates = pageGridCoordinates[0]
                                         return if (inputCoordinates != null && gridCoordinates != null &&
                                             inputCoordinates.isAttached && gridCoordinates.isAttached
                                         ) {
@@ -1064,6 +1076,10 @@ fun SymbolDrawerManagerScreen(
                                         hitItem.offset.x.toFloat(),
                                         hitItem.offset.y.toFloat()
                                     )
+                                    draggedSymbolSnapshot = pageVisibleSymbols.firstOrNull {
+                                        it.id == symbolId
+                                    } ?: return@awaitEachGesture
+                                    draggedItemSize = IntSize(hitItem.size.width, hitItem.size.height)
                                     longPress.consume()
                                     dragWorkingGroupId = group.id
                                     // The drag is only enabled for the unfiltered ALL view.
@@ -1116,26 +1132,16 @@ fun SymbolDrawerManagerScreen(
                                             reorderNowNanos - lastReorderFrameNanos < minIntervalNanos
                                         ) return
 
-                                        val centerX = target.offset.x + target.size.width / 2f
-                                        val centerY = target.offset.y + target.size.height / 2f
-                                        val insertAfter = pointerPosition.y > centerY ||
-                                            (abs(pointerPosition.y - centerY) < target.size.height * 0.15f &&
-                                                pointerPosition.x > centerX)
-                                        val requestedIndex = SymbolDrawerDragPolicy.resolveReorderIndex(
-                                            itemCount = working.size,
-                                            draggedIndex = from,
-                                            targetIndex = targetIndex,
-                                            insertAfterTarget = insertAfter
-                                        ) ?: return
-
-                                        // Every accepted reorder exchanges exactly one adjacent
-                                        // list position, regardless of grid column count or pointer
-                                        // jump distance. This prevents multi-item teleporting.
-                                        val to = SymbolDrawerDragPolicy.limitReorderStep(
+                                        // A hit on another item means move one position toward
+                                        // that item's current order index. Do not infer the swap
+                                        // from which side of the target center the pointer occupies:
+                                        // an exact-center hit on the immediate next item previously
+                                        // resolved to the current index, making the first item appear
+                                        // impossible to swap with its neighbor.
+                                        val to = SymbolDrawerDragPolicy.adjacentReorderIndex(
                                             itemCount = working.size,
                                             fromIndex = from,
-                                            requestedIndex = requestedIndex,
-                                            maxStep = 1
+                                            targetIndex = targetIndex
                                         ) ?: return
                                         if (from != to) {
                                             dragWorkingOrder = working.toMutableList().apply {
@@ -1281,6 +1287,8 @@ fun SymbolDrawerManagerScreen(
                                         dragWorkingOrder = null
                                         dragWorkingGroupId = null
                                         draggingSymbolId = null
+                                        draggedSymbolSnapshot = null
+                                        draggedItemSize = IntSize.Zero
                                         dragPointerPosition = Offset.Zero
                                         dragTouchOffset = Offset.Zero
                                         if (releasedNormally && reordered != null &&
@@ -1299,7 +1307,7 @@ fun SymbolDrawerManagerScreen(
                                 state = symbolListState,
                                 columns = GridCells.Fixed(managerCardColumns),
                                 modifier = Modifier.fillMaxSize()
-                                    .onGloballyPositioned { dragGridCoordinates = it }
+                                    .onGloballyPositioned { pageGridCoordinates[0] = it }
                                     .testTag("symbol-manager-lazy-grid-${group.id}"),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1345,20 +1353,18 @@ fun SymbolDrawerManagerScreen(
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
-                                            translationX = if (draggingSymbolId == symbol.id && draggedItemLayoutOffset != null) {
-                                                dragPointerPosition.x - draggedItemLayoutOffset.x - dragTouchOffset.x
-                                            } else 0f
+                                            translationX = 0f
                                             // Rebase against the current LazyGrid item position on
                                             // every frame. Reordering and scrollBy both move the
                                             // layout origin; only the remaining pointer-to-item
                                             // offset belongs in graphicsLayer translation.
-                                            translationY = if (draggingSymbolId == symbol.id &&
-                                                draggedItemLayoutOffset != null
-                                            ) {
-                                                dragPointerPosition.y - draggedItemLayoutOffset.y - dragTouchOffset.y
-                                            } else 0f
-                                            alpha = 1f
-                                            shadowElevation = if (isDraggedItem) 10.dp.toPx() else 0f
+                                            translationY = 0f
+                                            // Keep the original LazyGrid slot as a layout
+                                            // placeholder. The visible dragged card is rendered
+                                            // by the persistent page overlay below, so it survives
+                                            // LazyGrid virtualization and scrolling.
+                                            alpha = if (isDraggedItem) 0f else 1f
+                                            shadowElevation = 0f
                                         }
                                 ) {
                                     Box {
@@ -1524,6 +1530,78 @@ fun SymbolDrawerManagerScreen(
                                     }
                                 }
                             }
+                            }
+                            // Render the active item outside LazyVerticalGrid. Its
+                            // composition and drawing lifetime no longer depend on
+                            // visibleItemsInfo, so scrolling the original slot out of
+                            // the viewport cannot make the dragged card disappear.
+                            if (group.id == dragWorkingGroupId &&
+                                draggingSymbolId != null &&
+                                draggedSymbolSnapshot != null &&
+                                draggedItemSize.width > 0 &&
+                                draggedItemSize.height > 0
+                            ) {
+                                val overlaySymbol = draggedSymbolSnapshot!!
+                                val overlayWidth = with(density) { draggedItemSize.width.toDp() }
+                                val overlayHeight = with(density) { draggedItemSize.height.toDp() }
+                                Card(
+                                    modifier = Modifier
+                                        .offset {
+                                            IntOffset(
+                                                (dragPointerPosition.x - dragTouchOffset.x).roundToInt(),
+                                                (dragPointerPosition.y - dragTouchOffset.y).roundToInt()
+                                            )
+                                        }
+                                        .width(overlayWidth)
+                                        .height(overlayHeight)
+                                        .zIndex(2f)
+                                        .semantics {
+                                            testTag = "symbol-manager-drag-preview"
+                                            this[SymbolManagerDragTranslationYKey] = dragTranslationYPx
+                                        }
+                                        .graphicsLayer {
+                                            scaleX = 1.045f
+                                            scaleY = 1.045f
+                                            shadowElevation = 10.dp.toPx()
+                                        }
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxSize().padding(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            Modifier.width(3.dp).heightIn(min = 56.dp)
+                                                .background(MaterialTheme.colorScheme.primary)
+                                        )
+                                        Column(
+                                            Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                text = (overlaySymbol.icon?.takeIf(String::isNotBlank)
+                                                    ?.let { "$it  " }.orEmpty()) + overlaySymbol.label,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = symbolActionSummary(overlaySymbol, legacyActionLabels),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Box(
+                                            Modifier.width(40.dp).heightIn(min = 56.dp),
+                                            contentAlignment = androidx.compose.ui.Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DragHandle,
+                                                contentDescription = context.getString(R.string.compose_ui_drag_handle),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
                             }
                     
                         }
