@@ -571,6 +571,11 @@ class SymbolManagerManualGestureTest {
         )
         assertEquals("No symbol may be lost during reorder", 12, finalIds.distinct().size)
         assertEquals("The original first item must still exist", 1L, finalIds.firstOrNull { it == 1L })
+        // The moved cards must remain composed/visible after the placement update;
+        // checking only repository order would miss a transient LazyGrid disappearance.
+        compose.onNodeWithTag("symbol-manager-item-1").assertExists()
+        compose.onNodeWithTag("symbol-manager-item-2").assertExists()
+        compose.onNodeWithTag("symbol-manager-item-3").assertExists()
     }
 
     private class ManualTestRepository(
