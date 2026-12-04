@@ -76,9 +76,11 @@ class SymbolDrawerDragPolicyTest {
             pointerY = 0f, viewportHeight = viewport,
             edgeSize = edge, maxSpeedPxPerSecond = maxSpeed
         )
-        assertTrue(shallow < middle)
-        assertTrue(middle < deep)
-        assertEquals(maxSpeed, deep, 0.001f)
+        // Top-edge velocities are negative. Compare magnitudes for the
+        // monotonic acceleration assertion, then verify the signed direction.
+        assertTrue(kotlin.math.abs(shallow) < kotlin.math.abs(middle))
+        assertTrue(kotlin.math.abs(middle) < kotlin.math.abs(deep))
+        assertEquals(-maxSpeed, deep, 0.001f)
         assertEquals(-shallow, SymbolDrawerDragPolicy.edgeAutoScrollVelocity(
             pointerY = viewport - edge * 0.75f, viewportHeight = viewport,
             edgeSize = edge, maxSpeedPxPerSecond = maxSpeed
