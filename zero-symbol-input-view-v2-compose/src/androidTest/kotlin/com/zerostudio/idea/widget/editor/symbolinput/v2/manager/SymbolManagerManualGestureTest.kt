@@ -232,15 +232,16 @@ class SymbolManagerManualGestureTest {
         val item = compose.onNodeWithTag("symbol-manager-item-1")
         val density = compose.density
         val tolerancePx = 0.01f
-        // Exercise three independent touch positions in the 48dp drag handle.
-        val anchorFractions = listOf(0.1f, 0.5f, 0.9f)
+        // Exercise three independent touch positions inside the rendered 40dp handle.
+        val anchorFractions = listOf(0.15f, 0.5f, 0.85f)
         for (anchorFraction in anchorFractions) {
             for (step in 0..13) {
                 val before = item.fetchSemanticsNode().boundsInRoot
                 val gridBounds = grid.fetchSemanticsNode().boundsInRoot
-                val handleWidthPx = with(density) { 48.dp.toPx() }
+                val handleWidthPx = with(density) { 40.dp.toPx() }
+                val handleEndInsetPx = with(density) { 8.dp.toPx() }
                 val localStart = Offset(
-                    x = before.right - gridBounds.left - handleWidthPx * 0.5f,
+                    x = before.right - gridBounds.left - handleEndInsetPx - handleWidthPx * 0.5f,
                     y = before.top - gridBounds.top + before.height * anchorFraction
                 )
                 val deltaPx = step.toFloat()
