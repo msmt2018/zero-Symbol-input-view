@@ -106,6 +106,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
@@ -275,6 +277,8 @@ fun SymbolDrawerManagerScreen(
     var favoritesDialog by remember { mutableStateOf(false) }
     var recentDialog by remember { mutableStateOf(false) }
     var draggingSymbolId by remember { mutableStateOf<Long?>(null) }
+    var dragInputCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var dragGridCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var dragPointerPosition by remember { mutableStateOf(Offset.Zero) }
     var dragTouchOffset by remember { mutableStateOf(Offset.Zero) }
     var dragTranslationYPx by remember { mutableStateOf(0f) }
@@ -984,6 +988,7 @@ fun SymbolDrawerManagerScreen(
                     } else {
                         Box(
                             Modifier.fillMaxWidth().weight(1f)
+                                .onGloballyPositioned { dragInputCoordinates = it }
                                 .semantics {
                                     testTag = "symbol-manager-grid-${group.id}"
                                     // Keep semantics available even when reordering temporarily moves
@@ -1006,6 +1011,18 @@ fun SymbolDrawerManagerScreen(
                                         requireUnconsumed = false,
                                         pass = PointerEventPass.Initial
                                     )
+                                    fun toGridPosition(position: Offset): Offset {
+                                        val inputCoordinates = dragInputCoordinates
+                                        val gridCoordinates = dragGridCoordinates
+                                        return if (inputCoordinates != null && gridCoordinates != null &&
+                                            inputCoordinates.isAttached && gridCoordinates.isAttached
+                                        ) {
+                                            gridCoordinates.localPositionOf(inputCoordinates, position)
+                                        } else {
+                                            position
+                                        }
+                                    }
+                                    val downInGrid = toGridPosition(down.position)
                                     val layoutAtDown = symbolListState.layoutInfo
                                     val handleWidth = 48.dp.toPx()
                                     val hitItem = layoutAtDown.visibleItemsInfo.firstOrNull { info ->
@@ -1013,10 +1030,10 @@ fun SymbolDrawerManagerScreen(
                                         val top = info.offset.y.toFloat()
                                         val right = left + info.size.width
                                         val bottom = top + info.size.height
-                                        down.position.x >= right - handleWidth &&
-                                            down.position.x <= right &&
-                                            down.position.y >= top &&
-                                            down.position.y <= bottom
+                                        downInGrid.x >= right - handleWidth &&
+                                            downInGrid.x <= right &&
+                                            downInGrid.y >= top &&
+                                            downInGrid.y <= bottom
                                     } ?: return@awaitEachGesture
                                     val symbolId = hitItem.key as? Long ?: return@awaitEachGesture
                                     // This parent recognizer owns the drag handle. Observe the
@@ -1027,10 +1044,9 @@ fun SymbolDrawerManagerScreen(
                                         ?: return@awaitEachGesture
                                     val longPress = longPressRecognition.anchor
 
-                                    var pointerPosition = longPress.position
-                                    // Keep the pointer anchor local to this gesture coroutine.
-                                    // It and every subsequent change.position are reported in
-                                    // this pointerInput node's coordinate space.
+                                    var pointerPosition = toGridPosition(longPress.position)
+                                    // Normalize every pointer sample into LazyGrid's local
+                                    // coordinate space before comparing with LazyGridItemInfo.offset.
                                     val dragStartPointerPosition = pointerPosition
                                     dragPointerPosition = pointerPosition
                                     dragTranslationYPx = 0f
@@ -1223,7 +1239,7 @@ fun SymbolDrawerManagerScreen(
                                                         eventType == PointerEventType.Release && change.changedToUp()
                                                     change.consume()
                                                     if (isNormalRelease) {
-                                                        pointerPosition = change.position
+                                                        pointerPosition = toGridPosition(change.position)
                                                         dragPointerPosition = pointerPosition
                                                         updateReorderTarget(
 
@@ -1239,7 +1255,7 @@ fun SymbolDrawerManagerScreen(
                                                 // anchor, not a sum of per-event deltas. Compose may
                                                 // coalesce or rebase previousPosition across pointer
                                                 // passes; the absolute local position remains stable.
-                                                pointerPosition = change.position
+                                                pointerPosition = toGridPosition(change.position)
                                                 dragTranslationYPx = pointerPosition.y - dragStartPointerPosition.y
                                                 dragTranslationSamples = dragTranslationSamples + dragTranslationYPx
                                                 dragPointerPosition = pointerPosition
@@ -1276,6 +1292,7 @@ fun SymbolDrawerManagerScreen(
                                 state = symbolListState,
                                 columns = GridCells.Fixed(managerCardColumns),
                                 modifier = Modifier.fillMaxSize()
+                                    .onGloballyPositioned { dragGridCoordinates = it }
                                     .testTag("symbol-manager-lazy-grid-${group.id}"),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
