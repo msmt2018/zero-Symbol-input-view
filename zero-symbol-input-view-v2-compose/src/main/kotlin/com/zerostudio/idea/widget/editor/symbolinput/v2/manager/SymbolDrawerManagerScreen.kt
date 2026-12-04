@@ -649,6 +649,24 @@ fun SymbolDrawerManagerScreen(
             }
         }
 
+        // The preview is a live projection of the manager's current working state.
+        // During a drag, repository-backed `groups` intentionally remains unchanged
+        // until a normal pointer release commits the reorder. Project the transient
+        // order into only the group where the drag began so the preview follows every
+        // accepted swap without prematurely persisting (or losing on cancel) it.
+        val previewGroups = remember(groups, dragWorkingGroupId, dragWorkingOrder) {
+            val workingGroupId = dragWorkingGroupId
+            val workingOrder = dragWorkingOrder
+            if (workingGroupId == null || workingOrder == null) {
+                groups
+            } else {
+                groups.map { group ->
+                    if (group.id == workingGroupId) group.copy(symbols = workingOrder)
+                    else group
+                }
+            }
+        }
+
         // Explicit data preview mode remains part of the manager's normal layout.
         // Item reordering itself moves the original LazyGrid item and creates no
         // floating overlay, preserving the active pointer stream.
@@ -680,7 +698,7 @@ fun SymbolDrawerManagerScreen(
                     }
                     Box(Modifier.fillMaxWidth().height(144.dp)) {
                         SymbolDrawer(
-                            groups = groups,
+                            groups = previewGroups,
                             modifier = Modifier.fillMaxSize(),
                             state = previewDrawerState,
                             onSymbolClick = {},
