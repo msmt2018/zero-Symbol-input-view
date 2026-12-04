@@ -181,6 +181,45 @@ class SymbolManagerManualGestureTest {
     }
 
     @Test
+    fun firstItemDragKeepsOriginalDownAnchorAfterSubSlopPreLongPressJitter() {
+        val repository = ManualTestRepository(listOf(sampleGroup()))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
+        val item = compose.onNodeWithTag("symbol-manager-item-1")
+        val before = item.fetchSemanticsNode().boundsInRoot
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+        val start = Offset(
+            x = before.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
+            y = before.center.y - gridBounds.top
+        )
+
+        // Move within touch slop before the long-press timeout. The drag must
+        // still retain the original DOWN as its grab point, then track this
+        // one-pixel displacement instead of silently rebasing the grab point.
+        grid.performTouchInput {
+            down(start)
+            advanceEventTime(100)
+            moveBy(Offset(0f, 1f))
+            advanceEventTime(600)
+            moveBy(Offset.Zero)
+            advanceEventTime(32)
+            up()
+        }
+
+        val translation = awaitDragTranslation(grid, item, 1f)
+        assertTrue(
+            "A pre-long-press sub-slop movement must remain relative to the original DOWN; actual=$translation px",
+            abs(translation - 1f) <= 0.01f
+        )
+        compose.waitForIdle()
+    }
+
+    @Test
     fun firstItemAnchorAndTrackingAreStableAcrossPhysicalPixelOffsets() {
         val repository = ManualTestRepository(listOf(sampleGroup()))
         compose.setContent {
