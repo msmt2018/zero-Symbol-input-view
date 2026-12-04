@@ -1051,7 +1051,11 @@ fun SymbolDrawerManagerScreen(
                                     edgeAutoScrollElapsedSeconds = 0f
 
                                     var lastReorderPointerPosition = pointerPosition
-                                    fun updateReorderTarget(forceForAutoScroll: Boolean = false) {
+                                    var lastAutoScrollReorderFrameNanos = 0L
+                                    fun updateReorderTarget(
+                                        forceForAutoScroll: Boolean = false,
+                                        frameTimeNanos: Long = 0L
+                                    ) {
                                         val working = dragWorkingOrder ?: return
                                         val layout = symbolListState.layoutInfo
                                         val target = layout.visibleItemsInfo.firstOrNull { info ->
@@ -1069,17 +1073,23 @@ fun SymbolDrawerManagerScreen(
                                         val targetIndex = working.indexOfFirst { it.id == targetId }
                                         if (from < 0 || targetIndex !in working.indices) return
 
-                                        // A reorder changes the grid layout under a stationary pointer.
-                                        // Require meaningful pointer travel before accepting another
-                                        // target, otherwise repeated move events can cascade the first
-                                        // item through several rows without the finger crossing them.
+                                        // Require a deliberate movement before another reorder.
+                                        // Euclidean distance avoids the old Manhattan threshold
+                                        // making diagonal drags unexpectedly sensitive.
                                         val movementSinceLastReorder =
-                                            abs(pointerPosition.x - lastReorderPointerPosition.x) +
-                                                abs(pointerPosition.y - lastReorderPointerPosition.y)
+                                            (pointerPosition - lastReorderPointerPosition).getDistance()
                                         val minimumReorderTravel =
-                                            minOf(target.size.width, target.size.height) * 0.35f
+                                            minOf(target.size.width, target.size.height) * 0.65f
                                         if (!forceForAutoScroll &&
                                             movementSinceLastReorder < minimumReorderTravel
+                                        ) return
+
+                                        // Auto-scroll moves content beneath a stationary pointer.
+                                        // Throttle those layout-driven reorder steps independently
+                                        // so one held edge drag cannot cascade through the list.
+                                        if (forceForAutoScroll &&
+                                            lastAutoScrollReorderFrameNanos != 0L &&
+                                            frameTimeNanos - lastAutoScrollReorderFrameNanos < 140_000_000L
                                         ) return
 
                                         val centerX = target.offset.x + target.size.width / 2f
@@ -1087,24 +1097,43 @@ fun SymbolDrawerManagerScreen(
                                         val insertAfter = pointerPosition.y > centerY ||
                                             (abs(pointerPosition.y - centerY) < target.size.height * 0.15f &&
                                                 pointerPosition.x > centerX)
-                                        val to = SymbolDrawerDragPolicy.resolveReorderIndex(
+                                        val requestedIndex = SymbolDrawerDragPolicy.resolveReorderIndex(
                                             itemCount = working.size,
                                             draggedIndex = from,
                                             targetIndex = targetIndex,
                                             insertAfterTarget = insertAfter
+                                        ) ?: return
+
+                                        // Never teleport across several cells in one pointer event.
+                                        // Horizontal movement advances one column; vertical movement
+                                        // advances at most one grid row. The finger must continue
+                                        // moving to trigger the next deliberate step.
+                                        val movement = pointerPosition - lastReorderPointerPosition
+                                        val maxIndexStep = if (
+                                            forceForAutoScroll || abs(movement.y) >= abs(movement.x)
+                                        ) managerCardColumns else 1
+                                        val to = SymbolDrawerDragPolicy.limitReorderStep(
+                                            itemCount = working.size,
+                                            fromIndex = from,
+                                            requestedIndex = requestedIndex,
+                                            maxStep = maxIndexStep
                                         ) ?: return
                                         if (from != to) {
                                             dragWorkingOrder = working.toMutableList().apply {
                                                 add(to, removeAt(from))
                                             }
                                             lastReorderPointerPosition = pointerPosition
+                                            if (forceForAutoScroll) {
+                                                lastAutoScrollReorderFrameNanos = frameTimeNanos
+                                            }
                                         }
                                     }
 
                                     var releasedNormally = false
                                     try {
                                             val edgeScrollJob = launch {
-                                                val edgeSize = 56.dp.toPx()
+                                                val edgeSize = 88.dp.toPx()
+                                                val maxAutoScrollPxPerSecond = 420.dp.toPx()
                                                 while (draggingSymbolId == symbolId) {
                                                     // Suspend outside the edge zone instead of requesting frames
                                                     // continuously during ordinary center-viewport dragging.
@@ -1121,27 +1150,23 @@ fun SymbolDrawerManagerScreen(
                                                             .coerceIn(0f, 0.05f)
                                                         previousFrameNanos = frameNanos
 
-                                                        val viewportStart = 0f
-                                                        val viewportEnd = size.height.toFloat()
-                                                        val edgeFraction = when {
-                                                            pointerPosition.y < viewportStart + edgeSize ->
-                                                                -((viewportStart + edgeSize - pointerPosition.y) / edgeSize)
-                                                                    .coerceIn(0f, 1f)
-                                                            pointerPosition.y > viewportEnd - edgeSize ->
-                                                                ((pointerPosition.y - (viewportEnd - edgeSize)) / edgeSize)
-                                                                    .coerceIn(0f, 1f)
-                                                            else -> 0f
-                                                        }
-                                                        if (edgeFraction == 0f) break
+                                                        val velocity = SymbolDrawerDragPolicy.edgeAutoScrollVelocity(
+                                                            pointerY = pointerPosition.y,
+                                                            viewportHeight = size.height.toFloat(),
+                                                            edgeSize = edgeSize,
+                                                            maxSpeedPxPerSecond = maxAutoScrollPxPerSecond
+                                                        )
+                                                        if (velocity == 0f) break
                                                         if (frameSeconds > 0f) {
                                                             edgeAutoScrollElapsedSeconds += frameSeconds
-                                                            val easedEdgeFraction = edgeFraction * abs(edgeFraction)
-                                                            val maxAutoScrollPxPerSecond = 120.dp.toPx()
-                                                            val distance = easedEdgeFraction * maxAutoScrollPxPerSecond * frameSeconds
+                                                            val distance = velocity * frameSeconds
                                                             val consumed = symbolListState.scrollBy(distance)
                                                             edgeAutoScrollDistancePx += abs(consumed)
                                                             if (consumed != 0f) {
-                                                                updateReorderTarget(forceForAutoScroll = true)
+                                                                updateReorderTarget(
+                                                                    forceForAutoScroll = true,
+                                                                    frameTimeNanos = frameNanos
+                                                                )
                                                             }
                                                         }
                                                     }
