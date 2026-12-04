@@ -96,8 +96,8 @@ class SymbolManagerManualGestureTest {
     }
 
     @Test
-    fun dragDoesNotCreateFloatingPreview() {
-        val repository = ManualTestRepository(listOf(sampleGroup()))
+    fun draggedFirstItemRemainsVisibleInOverlayWhileLazyGridScrolls() {
+        val repository = ManualTestRepository(listOf(sampleGroup(symbolCount = 60L)))
         compose.setContent {
             MaterialTheme {
                 SymbolDrawerManagerScreen(repository = repository)
@@ -105,29 +105,41 @@ class SymbolManagerManualGestureTest {
         }
 
         val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
-        val firstItem = compose.onNodeWithTag("symbol-manager-item-1")
+        val firstBounds = compose.onNodeWithTag("symbol-manager-item-1")
             .fetchSemanticsNode().boundsInRoot
         val gridBounds = grid.fetchSemanticsNode().boundsInRoot
         val start = Offset(
-            x = firstItem.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
-            y = firstItem.center.y - gridBounds.top
+            x = firstBounds.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
+            y = firstBounds.center.y - gridBounds.top
+        )
+        val edgePoint = Offset(
+            x = start.x,
+            y = gridBounds.height - with(compose.density) { 8.dp.toPx() }
         )
 
-        // Keep DOWN, long-press, and release in one injection transaction. The
-        // test API terminates an unfinished pointer stream when its block exits.
         grid.performTouchInput {
             down(start)
             advanceEventTime(700)
-            assertEquals(
-                0,
-                compose.onAllNodesWithTag("symbol-manager-drag-preview").fetchSemanticsNodes().size
+            compose.onNodeWithTag("symbol-manager-drag-preview").assertExists()
+
+            // Move the first item to the scrolling edge. The LazyGrid slot may
+            // be reordered or virtualized, but the independently composed
+            // overlay must remain visible and track the active pointer.
+            moveTo(edgePoint)
+            advanceEventTime(1_800)
+            compose.onNodeWithTag("symbol-manager-drag-preview").assertExists()
+            assertTrue(
+                "The dragged first item must remain visible while the list auto-scrolls",
+                grid.fetchSemanticsNode().config[SymbolManagerAutoScrollDistanceYKey] > 0f
             )
-            moveBy(Offset(0f, with(compose.density) { 24.dp.toPx() }))
-            advanceEventTime(100)
             up()
         }
+
         compose.waitForIdle()
         compose.onNodeWithTag("symbol-manager-drag-preview").assertDoesNotExist()
+        val ids = repository.loadGroups().single().symbols.map { it.id }
+        assertEquals(60, ids.size)
+        assertEquals("No symbol may be lost while the dragged item is virtualized", 60, ids.distinct().size)
     }
 
     @Test
@@ -538,7 +550,7 @@ class SymbolManagerManualGestureTest {
         val grid = compose.onNodeWithTag("symbol-manager-grid-manual-test-group")
         val firstItem = compose.onNodeWithTag("symbol-manager-item-1")
             .fetchSemanticsNode().boundsInRoot
-        val thirdItem = compose.onNodeWithTag("symbol-manager-item-3")
+        val secondItem = compose.onNodeWithTag("symbol-manager-item-2")
             .fetchSemanticsNode().boundsInRoot
         val gridBounds = grid.fetchSemanticsNode().boundsInRoot
 
@@ -548,8 +560,8 @@ class SymbolManagerManualGestureTest {
             y = firstItem.center.y - gridBounds.top
         )
         val target = Offset(
-            x = thirdItem.center.x - gridBounds.left,
-            y = thirdItem.center.y - gridBounds.top
+            x = secondItem.center.x - gridBounds.left,
+            y = secondItem.center.y - gridBounds.top
         )
 
         grid.performTouchInput {
