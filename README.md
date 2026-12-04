@@ -1,5 +1,7 @@
 # Zero Symbol Input View V2
 
+[![](https://jitpack.io/v/msmt2018/zero-Symbol-input-view.svg)](https://jitpack.io/#msmt2018/zero-Symbol-input-view)
+
 <p align="center">
 
 **A reusable symbol-input drawer and editor-neutral action framework for Android.**
