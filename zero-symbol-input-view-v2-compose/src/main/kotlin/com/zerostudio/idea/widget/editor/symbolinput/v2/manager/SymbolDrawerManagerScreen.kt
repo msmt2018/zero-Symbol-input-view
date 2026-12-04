@@ -186,7 +186,6 @@ private data class LongPressRecognition(
 private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
     down: PointerInputChange
 ): LongPressRecognition? {
-    var latestChange = down
     val timeoutMillis = viewConfiguration.longPressTimeoutMillis
 
     // Do not wrap awaitPointerEvent in withTimeoutOrNull here. Cancelling an
@@ -207,16 +206,18 @@ private suspend fun AwaitPointerEventScope.awaitLongPressOnInitialPass(
             (change.position - down.position).getDistance() > viewConfiguration.touchSlop
 
         if (elapsedMillis >= timeoutMillis) {
-            val pending = change.takeIf { it.position != latestChange.position }
+            // Preserve the physical DOWN as the drag anchor. Using the last
+            // pre-timeout sample shifts the dragged item when the finger jitters
+            // within touch slop during the long-press interval.
+            val pending = change.takeIf { it.position != down.position }
             return LongPressRecognition(
-                anchor = latestChange,
+                anchor = down,
                 pendingChange = pending
             )
         }
         if (movedBeyondSlop) {
             return null
         }
-        latestChange = change
     }
 }
 
@@ -1325,7 +1326,7 @@ fun SymbolDrawerManagerScreen(
                                     dragPointerPosition.y - draggedItemLayoutOffset.y - dragTouchOffset.y
                                 } else 0f
                                 Card(
-                                    modifier = (if (draggingSymbolId == null) Modifier.animateItem() else Modifier)
+                                    modifier = (if (isDraggedItem) Modifier else Modifier.animateItem())
                                         .zIndex(if (isDraggedItem) 1f else 0f)
                                         .semantics {
                                             testTag = "symbol-manager-item-${symbol.id}"
