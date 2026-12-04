@@ -119,23 +119,42 @@ class SymbolManagerManualGestureTest {
             y = gridBounds.height - with(compose.density) { 8.dp.toPx() }
         )
 
+        // Keep the pointer pressed across separate injection transactions.
+        // Compose must get a frame to publish the long-press state before the
+        // test queries the overlay semantics; querying from inside the same
+        // performTouchInput block observes the pre-recomposition tree.
         grid.performTouchInput {
             down(start)
             advanceEventTime(700)
-            compose.onNodeWithTag("symbol-manager-drag-preview").assertExists()
+        }
+        compose.waitUntil(timeoutMillis = 1_000) {
+            runCatching {
+                compose.onNodeWithTag("symbol-manager-drag-preview")
+                    .fetchSemanticsNode()
+                true
+            }.getOrDefault(false)
+        }
 
-            // Move the first item to the scrolling edge. The LazyGrid slot may
-            // be reordered or virtualized, but the independently composed
-            // overlay must remain visible and track the active pointer.
+        // Move the first item to the scrolling edge. The LazyGrid slot may
+        // be reordered or virtualized, but the independently composed
+        // overlay must remain visible and track the active pointer.
+        grid.performTouchInput {
             moveTo(edgePoint)
             advanceEventTime(1_800)
-            compose.onNodeWithTag("symbol-manager-drag-preview").assertExists()
-            assertTrue(
-                "The dragged first item must remain visible while the list auto-scrolls",
-                grid.fetchSemanticsNode().config[SymbolManagerAutoScrollDistanceYKey] > 0f
-            )
-            up()
         }
+        compose.waitUntil(timeoutMillis = 2_000) {
+            runCatching {
+                val previewExists = compose.onNodeWithTag("symbol-manager-drag-preview")
+                    .fetchSemanticsNode()
+                previewExists != null &&
+                    grid.fetchSemanticsNode().config[SymbolManagerAutoScrollDistanceYKey] > 0f
+            }.getOrDefault(false)
+        }
+        assertTrue(
+            "The dragged first item must remain visible while the list auto-scrolls",
+            grid.fetchSemanticsNode().config[SymbolManagerAutoScrollDistanceYKey] > 0f
+        )
+        grid.performTouchInput { up() }
 
         compose.waitForIdle()
         compose.onNodeWithTag("symbol-manager-drag-preview").assertDoesNotExist()
