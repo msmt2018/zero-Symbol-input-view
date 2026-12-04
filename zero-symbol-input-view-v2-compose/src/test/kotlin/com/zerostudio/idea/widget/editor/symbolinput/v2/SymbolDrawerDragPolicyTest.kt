@@ -219,6 +219,30 @@ class SymbolDrawerDragPolicyTest {
         )
     }
 
+    @Test
+    fun hitOnExactCenterOfAdjacentItemStillMovesOnePosition() {
+        assertEquals(1, SymbolDrawerDragPolicy.adjacentReorderIndex(
+            itemCount = 12,
+            fromIndex = 0,
+            targetIndex = 1
+        ))
+        assertEquals(1, SymbolDrawerDragPolicy.adjacentReorderIndex(
+            itemCount = 12,
+            fromIndex = 0,
+            targetIndex = 8
+        ))
+        assertEquals(4, SymbolDrawerDragPolicy.adjacentReorderIndex(
+            itemCount = 12,
+            fromIndex = 5,
+            targetIndex = 2
+        ))
+        assertEquals(null, SymbolDrawerDragPolicy.adjacentReorderIndex(
+            itemCount = 12,
+            fromIndex = 0,
+            targetIndex = 0
+        ))
+    }
+
     @Test fun reorderIndexDoesNotMoveAnItemBeforeItselfOrOutsideTheGrid() {
         assertEquals(
             null,
