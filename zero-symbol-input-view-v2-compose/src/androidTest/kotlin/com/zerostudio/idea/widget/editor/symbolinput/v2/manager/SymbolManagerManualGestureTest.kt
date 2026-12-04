@@ -126,6 +126,11 @@ class SymbolManagerManualGestureTest {
         grid.performTouchInput {
             down(start)
             advanceEventTime(700)
+            // The production recognizer intentionally evaluates the long-press
+            // deadline on the next pointer event. A stationary hold alone does
+            // not start a drag or publish an overlay; send a sub-slop move after
+            // the timeout so the drag begins without shifting the grab anchor.
+            moveBy(Offset(0f, 1f))
         }
         compose.waitUntil(timeoutMillis = 1_000) {
             runCatching {
