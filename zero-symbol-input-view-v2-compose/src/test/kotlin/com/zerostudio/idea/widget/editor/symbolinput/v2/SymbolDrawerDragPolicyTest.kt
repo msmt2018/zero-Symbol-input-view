@@ -49,7 +49,54 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SymbolDrawerDragPolicyTest {
+class SymbolDrawerDragPolicyTest {\n    @Test fun edgeAutoScrollIsZeroOutsideTheEdgeZonesAndRampsUpMonotonically() {
+        val edge = 88f
+        val viewport = 800f
+        val maxSpeed = 420f
+
+        assertEquals(0f, SymbolDrawerDragPolicy.edgeAutoScrollVelocity(
+            pointerY = edge, viewportHeight = viewport,
+            edgeSize = edge, maxSpeedPxPerSecond = maxSpeed
+        ), 0.001f)
+        assertEquals(0f, SymbolDrawerDragPolicy.edgeAutoScrollVelocity(
+            pointerY = viewport / 2f, viewportHeight = viewport,
+            edgeSize = edge, maxSpeedPxPerSecond = maxSpeed
+        ), 0.001f)
+
+        val shallow = SymbolDrawerDragPolicy.edgeAutoScrollVelocity(
+            pointerY = edge * 0.75f, viewportHeight = viewport,
+            edgeSize = edge, maxSpeedPxPerSecond = maxSpeed
+        )
+        val middle = SymbolDrawerDragPolicy.edgeAutoScrollVelocity(
+            pointerY = edge * 0.5f, viewportHeight = viewport,
+            edgeSize = edge, maxSpeedPxPerSecond = maxSpeed
+        )
+        val deep = SymbolDrawerDragPolicy.edgeAutoScrollVelocity(
+            pointerY = 0f, viewportHeight = viewport,
+            edgeSize = edge, maxSpeedPxPerSecond = maxSpeed
+        )
+        assertTrue(shallow < middle)
+        assertTrue(middle < deep)
+        assertEquals(maxSpeed, deep, 0.001f)
+        assertEquals(-shallow, SymbolDrawerDragPolicy.edgeAutoScrollVelocity(
+            pointerY = viewport - edge * 0.75f, viewportHeight = viewport,
+            edgeSize = edge, maxSpeedPxPerSecond = maxSpeed
+        ), 0.001f)
+    }
+
+    @Test fun reorderStepCannotJumpAcrossSeveralGridRowsOrColumns() {
+        assertEquals(4, SymbolDrawerDragPolicy.limitReorderStep(
+            itemCount = 20, fromIndex = 0, requestedIndex = 15, maxStep = 4
+        ))
+        assertEquals(7, SymbolDrawerDragPolicy.limitReorderStep(
+            itemCount = 20, fromIndex = 10, requestedIndex = 2, maxStep = 3
+        ))
+        assertEquals(null, SymbolDrawerDragPolicy.limitReorderStep(
+            itemCount = 20, fromIndex = 10, requestedIndex = 10, maxStep = 3
+        ))
+    }
+
+
     @Test fun upwardGestureExpandsOnlyWhileBelowExpandedHeight() {
         assertFalse(SymbolDrawerDragPolicy.shouldInterceptVerticalDrag(
             fingerDeltaY = -24f,
