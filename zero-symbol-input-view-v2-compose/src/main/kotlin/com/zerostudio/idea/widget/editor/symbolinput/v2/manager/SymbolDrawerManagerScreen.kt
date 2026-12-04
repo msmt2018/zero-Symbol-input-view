@@ -156,6 +156,21 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.gestures.scrollBy
 import kotlin.math.abs
 
+/**
+ * Projects an in-flight reorder into the preview without mutating persisted groups.
+ * A null working order means no drag is active and the original snapshot is reused.
+ */
+internal fun projectSymbolManagerPreviewGroups(
+    groups: List<SymbolGroup>,
+    workingGroupId: String?,
+    workingOrder: List<SymbolEntry>?
+): List<SymbolGroup> {
+    if (workingGroupId == null || workingOrder == null) return groups
+    return groups.map { group ->
+        if (group.id == workingGroupId) group.copy(symbols = workingOrder) else group
+    }
+}
+
 internal val SymbolManagerDragTranslationYKey = SemanticsPropertyKey<Float>("SymbolManagerDragTranslationY")
 internal val SymbolManagerDragTranslationSamplesKey = SemanticsPropertyKey<List<Float>>("SymbolManagerDragTranslationSamples")
 internal val SymbolManagerAutoScrollDistanceYKey = SemanticsPropertyKey<Float>("SymbolManagerAutoScrollDistanceY")
@@ -655,16 +670,7 @@ fun SymbolDrawerManagerScreen(
         // order into only the group where the drag began so the preview follows every
         // accepted swap without prematurely persisting (or losing on cancel) it.
         val previewGroups = remember(groups, dragWorkingGroupId, dragWorkingOrder) {
-            val workingGroupId = dragWorkingGroupId
-            val workingOrder = dragWorkingOrder
-            if (workingGroupId == null || workingOrder == null) {
-                groups
-            } else {
-                groups.map { group ->
-                    if (group.id == workingGroupId) group.copy(symbols = workingOrder)
-                    else group
-                }
-            }
+            projectSymbolManagerPreviewGroups(groups, dragWorkingGroupId, dragWorkingOrder)
         }
 
         // Explicit data preview mode remains part of the manager's normal layout.
