@@ -159,6 +159,25 @@ internal object SymbolDrawerDragPolicy {
         }
     }
 
+    /**
+     * Returns the next adjacent index toward a hit target.
+     *
+     * A grid drag is an item-to-item swap interaction, not a text insertion
+     * cursor. The exact center of the immediate next item must still swap;
+     * deriving before/after from pointer position around the target center
+     * incorrectly produced a no-op for that case.
+     */
+    fun adjacentReorderIndex(
+        itemCount: Int,
+        fromIndex: Int,
+        targetIndex: Int
+    ): Int? {
+        if (itemCount <= 1 || fromIndex !in 0 until itemCount ||
+            targetIndex !in 0 until itemCount || fromIndex == targetIndex
+        ) return null
+        return if (targetIndex > fromIndex) fromIndex + 1 else fromIndex - 1
+    }
+
     fun resolveReorderIndex(
         itemCount: Int,
         draggedIndex: Int,
