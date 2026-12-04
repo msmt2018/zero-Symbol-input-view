@@ -4,10 +4,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zerostudio.idea.widget.editor.symbolinput.v2.data.ObservableSymbolGroupRepository
@@ -589,6 +591,71 @@ class SymbolManagerManualGestureTest {
         compose.onNodeWithTag("symbol-manager-item-1").assertExists()
         compose.onNodeWithTag("symbol-manager-item-2").assertExists()
         compose.onNodeWithTag("symbol-manager-item-3").assertExists()
+    }
+
+    @Test
+    fun firstItemDragOnNonInitialPagerPageUsesItsOwnGridCoordinates() {
+        val firstGroup = sampleGroup(6L)
+        val secondGroup = SymbolGroup(
+            id = "second-manual-test-group",
+            title = "Second",
+            symbols = (101L..106L).map { id ->
+                SymbolEntry(
+                    id = id,
+                    label = "Second $id",
+                    shortAction = SymbolAction.InsertText("symbol-$id")
+                )
+            }
+        )
+        val repository = ManualTestRepository(listOf(firstGroup, secondGroup))
+        compose.setContent {
+            MaterialTheme {
+                SymbolDrawerManagerScreen(repository = repository)
+            }
+        }
+
+        compose.onNodeWithText("Second").performClick()
+        compose.waitUntil(timeoutMillis = 2_000) {
+            runCatching {
+                compose.onNodeWithTag("symbol-manager-grid-second-manual-test-group")
+                    .assertExists()
+                true
+            }.getOrDefault(false)
+        }
+
+        val grid = compose.onNodeWithTag("symbol-manager-grid-second-manual-test-group")
+        val firstItem = compose.onNodeWithTag("symbol-manager-item-101")
+            .fetchSemanticsNode().boundsInRoot
+        val secondItem = compose.onNodeWithTag("symbol-manager-item-102")
+            .fetchSemanticsNode().boundsInRoot
+        val gridBounds = grid.fetchSemanticsNode().boundsInRoot
+        val start = Offset(
+            x = firstItem.right - gridBounds.left - with(compose.density) { 12.dp.toPx() },
+            y = firstItem.center.y - gridBounds.top
+        )
+        val target = Offset(
+            x = secondItem.center.x - gridBounds.left,
+            y = secondItem.center.y - gridBounds.top
+        )
+
+        grid.performTouchInput {
+            down(start)
+            advanceEventTime(700)
+            moveTo(target)
+            repeat(4) {
+                advanceEventTime(80)
+                moveTo(target)
+            }
+            up()
+        }
+        compose.waitForIdle()
+
+        val result = repository.loadGroups()
+        assertEquals(firstGroup.symbols.map { it.id }, result[0].symbols.map { it.id })
+        assertEquals(
+            listOf(102L, 101L, 103L, 104L, 105L, 106L),
+            result[1].symbols.map { it.id }
+        )
     }
 
     private class ManualTestRepository(
