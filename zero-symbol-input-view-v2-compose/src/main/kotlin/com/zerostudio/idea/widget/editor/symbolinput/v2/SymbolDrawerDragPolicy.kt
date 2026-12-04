@@ -45,10 +45,103 @@
 package com.zerostudio.idea.widget.editor.symbolinput.v2
 
 /**
- * Pure gesture arbitration helper retained for callers migrating to Compose
- * draggable/nested-scroll modifiers.
+ * Pure drag policy shared by the manager gesture implementation and unit tests.
  */
-internal object SymbolDrawerDragPolicy {\n    /**\n     * Returns a signed edge-scroll velocity. Speed rises smoothly with penetration\n     * into either edge zone and is zero throughout the center of the viewport.\n     */\n    fun edgeAutoScrollVelocity(\n        pointerY: Float,\n        viewportHeight: Float,\n        edgeSize: Float,\n        maxSpeedPxPerSecond: Float\n    ): Float {\n        if (!pointerY.isFinite() || !viewportHeight.isFinite() ||\n            !edgeSize.isFinite() || !maxSpeedPxPerSecond.isFinite() ||\n            viewportHeight <= 0f || edgeSize <= 0f || maxSpeedPxPerSecond <= 0f\n        ) return 0f\n\n        val effectiveEdge = edgeSize.coerceAtMost(viewportHeight / 2f)\n        val signedPenetration = when {\n            pointerY < effectiveEdge -> -((effectiveEdge - pointerY) / effectiveEdge).coerceIn(0f, 1f)\n            pointerY > viewportHeight - effectiveEdge ->\n                ((pointerY - (viewportHeight - effectiveEdge)) / effectiveEdge).coerceIn(0f, 1f)\n            else -> 0f\n        }\n        if (signedPenetration == 0f) return 0f\n\n        val fraction = kotlin.math.abs(signedPenetration)\n        val easedFraction = fraction * kotlin.math.sqrt(fraction)\n        return kotlin.math.sign(signedPenetration) * easedFraction * maxSpeedPxPerSecond\n    }\n\n    /** Limits one reorder update to a single row or column of the grid. */\n    fun limitReorderStep(\n        itemCount: Int,\n        fromIndex: Int,\n        requestedIndex: Int,\n        maxStep: Int\n    ): Int? {\n        if (itemCount <= 1 || fromIndex !in 0 until itemCount ||\n            requestedIndex !in 0 until itemCount || maxStep < 1\n        ) return null\n        if (requestedIndex == fromIndex) return null\n        return requestedIndex.coerceIn(\n            (fromIndex - maxStep).coerceAtLeast(0),\n            (fromIndex + maxStep).coerceAtMost(itemCount - 1)\n        ).takeIf { it != fromIndex }\n    }
+internal object SymbolDrawerDragPolicy {
+    private fun edgePenetration(
+        pointerY: Float,
+        viewportHeight: Float,
+        edgeSize: Float
+    ): Float {
+        if (!pointerY.isFinite() || !viewportHeight.isFinite() || !edgeSize.isFinite() ||
+            viewportHeight <= 0f || edgeSize <= 0f
+        ) return 0f
+        val edge = edgeSize.coerceAtMost(viewportHeight / 2f)
+        return when {
+            pointerY < edge -> ((edge - pointerY) / edge).coerceIn(0f, 1f)
+            pointerY > viewportHeight - edge ->
+                ((pointerY - (viewportHeight - edge)) / edge).coerceIn(0f, 1f)
+            else -> 0f
+        }
+    }
+
+    /**
+     * Edge dwell interval, measured as seconds per item-height of scrolling.
+     * Shallow edge penetration is deliberately slow; deep penetration targets
+     * 0.1s/item. Holding at the edge ramps from 2s/item to the position target.
+     */
+    fun edgeScrollIntervalSeconds(
+        pointerY: Float,
+        viewportHeight: Float,
+        edgeSize: Float,
+        edgeHoldSeconds: Float
+    ): Float {
+        val penetration = edgePenetration(pointerY, viewportHeight, edgeSize)
+        if (penetration <= 0f) return Float.POSITIVE_INFINITY
+
+        val stops = floatArrayOf(0f, 0.16f, 0.32f, 0.48f, 0.64f, 0.82f, 1f)
+        val intervals = floatArrayOf(2f, 1f, 0.8f, 0.6f, 0.4f, 0.2f, 0.1f)
+        var target = intervals.last()
+        for (index in 0 until stops.lastIndex) {
+            if (penetration <= stops[index + 1]) {
+                val fraction = ((penetration - stops[index]) /
+                    (stops[index + 1] - stops[index])).coerceIn(0f, 1f)
+                target = intervals[index] + (intervals[index + 1] - intervals[index]) * fraction
+                break
+            }
+        }
+        val acceleration = (edgeHoldSeconds / 1f).coerceIn(0f, 1f)
+        return 2f + (target - 2f) * acceleration
+    }
+
+    /** Convert the cadence into a pixel velocity using the actual item extent. */
+    fun edgeAutoScrollVelocityForDrag(
+        pointerY: Float,
+        viewportHeight: Float,
+        edgeSize: Float,
+        itemExtentPx: Float,
+        edgeHoldSeconds: Float
+    ): Float {
+        if (!itemExtentPx.isFinite() || itemExtentPx <= 0f) return 0f
+        val interval = edgeScrollIntervalSeconds(
+            pointerY, viewportHeight, edgeSize, edgeHoldSeconds
+        )
+        if (!interval.isFinite() || interval <= 0f) return 0f
+        val direction = if (pointerY < viewportHeight / 2f) -1f else 1f
+        return direction * itemExtentPx / interval
+    }
+
+    /** Compatibility helper for callers that need a normalized edge velocity. */
+    fun edgeAutoScrollVelocity(
+        pointerY: Float,
+        viewportHeight: Float,
+        edgeSize: Float,
+        maxSpeedPxPerSecond: Float
+    ): Float {
+        if (!maxSpeedPxPerSecond.isFinite() || maxSpeedPxPerSecond <= 0f) return 0f
+        val penetration = edgePenetration(pointerY, viewportHeight, edgeSize)
+        if (penetration <= 0f) return 0f
+        return (if (pointerY < viewportHeight / 2f) -1f else 1f) *
+            penetration * kotlin.math.sqrt(penetration) * maxSpeedPxPerSecond
+    }
+
+    /** A reorder update can move the dragged entry by at most one list position. */
+    fun limitReorderStep(
+        itemCount: Int,
+        fromIndex: Int,
+        requestedIndex: Int,
+        maxStep: Int = 1
+    ): Int? {
+        if (itemCount <= 1 || fromIndex !in 0 until itemCount ||
+            requestedIndex !in 0 until itemCount || maxStep < 1
+        ) return null
+        if (requestedIndex == fromIndex) return null
+        return requestedIndex.coerceIn(
+            (fromIndex - 1).coerceAtLeast(0),
+            (fromIndex + 1).coerceAtMost(itemCount - 1)
+        ).takeIf { it != fromIndex }
+    }
+
     fun shouldInterceptVerticalDrag(
         fingerDeltaY: Float,
         currentHeightPx: Int,
@@ -65,22 +158,15 @@ internal object SymbolDrawerDragPolicy {\n    /**\n     * Returns a signed edge-
         }
     }
 
-    /**
-     * Resolves the final index after removing the dragged item from the order.
-     * The target index is measured in the current LazyGrid item order.
-     */
     fun resolveReorderIndex(
         itemCount: Int,
         draggedIndex: Int,
         targetIndex: Int,
         insertAfterTarget: Boolean
     ): Int? {
-        if (itemCount <= 1 ||
-            draggedIndex !in 0 until itemCount ||
-            targetIndex !in 0 until itemCount ||
-            draggedIndex == targetIndex
+        if (itemCount <= 1 || draggedIndex !in 0 until itemCount ||
+            targetIndex !in 0 until itemCount || draggedIndex == targetIndex
         ) return null
-
         val insertionIndex = targetIndex + if (insertAfterTarget) 1 else 0
         return (if (draggedIndex < insertionIndex) insertionIndex - 1 else insertionIndex)
             .coerceIn(0, itemCount - 1)
