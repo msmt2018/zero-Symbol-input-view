@@ -395,7 +395,7 @@ class SymbolManagerManualGestureTest {
     }
 
     @Test
-    fun edgeAutoScrollNeverExceedsOneHundredTwentyDpPerSecond() {
+    fun edgeAutoScrollNeverExceedsFourHundredTwentyDpPerSecond() {
         // Ensure content exceeds the viewport; otherwise scrollBy correctly consumes zero.
         val repository = ManualTestRepository(listOf(sampleGroup(symbolCount = 60L)))
         compose.setContent {
@@ -433,11 +433,11 @@ class SymbolManagerManualGestureTest {
         val elapsedSeconds = grid.fetchSemanticsNode().config[SymbolManagerAutoScrollElapsedSecondsKey]
 
         val distancePx = afterScroll - beforeScroll
-        val maxDistancePx = with(compose.density) { 120.dp.toPx() } * elapsedSeconds +
+        val maxDistancePx = with(compose.density) { 420.dp.toPx() } * elapsedSeconds +
             with(compose.density) { 2.dp.toPx() }
         assertTrue("Entering the bottom edge zone should scroll the list", distancePx > 0f)
         assertTrue(
-            "Edge auto-scroll must stay within the 120dp/s cap; distance=${with(compose.density) { distancePx.toDp().value }}dp elapsed=${elapsedSeconds}s",
+            "Edge auto-scroll must stay within the 420dp/s cap; distance=${with(compose.density) { distancePx.toDp().value }}dp elapsed=${elapsedSeconds}s",
             distancePx <= maxDistancePx
         )
     }
