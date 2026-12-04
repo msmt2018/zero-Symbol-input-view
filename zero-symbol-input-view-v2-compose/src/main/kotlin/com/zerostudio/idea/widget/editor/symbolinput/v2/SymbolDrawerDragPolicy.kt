@@ -136,9 +136,10 @@ internal object SymbolDrawerDragPolicy {
             requestedIndex !in 0 until itemCount || maxStep < 1
         ) return null
         if (requestedIndex == fromIndex) return null
+        val effectiveStep = maxStep.coerceAtMost(1)
         return requestedIndex.coerceIn(
-            (fromIndex - 1).coerceAtLeast(0),
-            (fromIndex + 1).coerceAtMost(itemCount - 1)
+            (fromIndex - effectiveStep).coerceAtLeast(0),
+            (fromIndex + effectiveStep).coerceAtMost(itemCount - 1)
         ).takeIf { it != fromIndex }
     }
 
