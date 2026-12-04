@@ -1,5 +1,7 @@
 # Zero Symbol Input View V2
 
+[![](https://jitpack.io/v/msmt2018/zero-Symbol-input-view.svg)](https://jitpack.io/#msmt2018/zero-Symbol-input-view)
+
 <p align="center">
 
 **面向 Android 编辑器的分组符号输入抽屉与编辑器中立动作框架。**
