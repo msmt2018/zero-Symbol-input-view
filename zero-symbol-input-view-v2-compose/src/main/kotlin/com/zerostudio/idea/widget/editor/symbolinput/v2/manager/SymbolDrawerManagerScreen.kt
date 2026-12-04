@@ -1025,16 +1025,22 @@ fun SymbolDrawerManagerScreen(
                                     }
                                     val downInGrid = toGridPosition(down.position)
                                     val layoutAtDown = symbolListState.layoutInfo
-                                    val handleWidth = 48.dp.toPx()
                                     val hitItem = layoutAtDown.visibleItemsInfo.firstOrNull { info ->
                                         val left = info.offset.x.toFloat()
                                         val top = info.offset.y.toFloat()
                                         val right = left + info.size.width
                                         val bottom = top + info.size.height
-                                        downInGrid.x >= right - handleWidth &&
-                                            downInGrid.x <= right &&
-                                            downInGrid.y >= top &&
-                                            downInGrid.y <= bottom
+                                        // Match the actual 40dp handle inside the Card's
+                                        // 8dp trailing content inset and 56dp minimum height.
+                                        val handleLeft = right - dragHandleWidthPx - dragHandleEndInsetPx
+                                        val handleRight = right - dragHandleEndInsetPx
+                                        val handleCenterY = (top + bottom) / 2f
+                                        val handleTop = handleCenterY - dragHandleHeightPx / 2f
+                                        val handleBottom = handleCenterY + dragHandleHeightPx / 2f
+                                        downInGrid.x >= handleLeft &&
+                                            downInGrid.x <= handleRight &&
+                                            downInGrid.y >= handleTop &&
+                                            downInGrid.y <= handleBottom
                                     } ?: return@awaitEachGesture
                                     val symbolId = hitItem.key as? Long ?: return@awaitEachGesture
                                     // This parent recognizer owns the drag handle. Observe the
