@@ -14,6 +14,14 @@
 
 ## Overview
 
+## Screenshot
+
+The following screenshot shows the symbol-input drawer UI:
+
+<p align="center">
+  <img src="zero-Symbol-input-view/ResizedImage_2026-04-27_12-59-55_6518.png" alt="Zero Symbol Input View screenshot" width="420" />
+</p>
+
 Zero Symbol Input View V2 is an Android library for code editors, text editors and IDEs. It provides a real grouped symbol drawer—not just a static row of shortcut buttons—with independent vertical drawer interaction, horizontal group paging, symbol management, settings, persistence and an extensible action system.
 
 V2 is the primary integration path in this repository. The legacy V1 module remains for compatibility and data migration. New integrations should use V2.
