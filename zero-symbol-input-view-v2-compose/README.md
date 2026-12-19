@@ -2,6 +2,15 @@
 
 本模块是符号输入抽屉与通用 Drawer 的原生 Jetpack Compose 实现。页面、分页、网格、面板、管理和设置 UI 使用 Compose Foundation / Material 3；不创建传统 Android View，不使用 AndroidView / AndroidViewBinding 包装旧控件。
 
+
+## 项目核心模块与 Sora Editor 协议边界
+
+`zero-symbol-input-view-v2-compose` 是本项目三个核心符号输入模块之一，另外两个是旧版 `zero-Symbol-input-view` 和 Android View 版 `zero-symbol-input-view-v2`。本模块开发原生 Compose 符号抽屉、符号管理 UI、编辑器中立动作接口及宿主接入能力，不是 Sora Editor 内核，也不复制或重新许可 Sora Editor 源码。
+
+Sora Editor 可在仓库 Demo/集成测试环境中作为测试宿主，用于验证符号动作和编辑器接入。Compose V2 的 UI 与动作契约不依赖 Sora Editor；宿主负责实现编辑器适配。Sora Editor 上游组件继续适用其 LGPL-2.1 许可；本项目原创模块代码的 GPL-3.0 许可不会改变上游组件许可。若发行包包含或链接 Sora Editor，仍须遵守该组件适用的 LGPL-2.1 要求。
+
+完整说明见[项目协议边界文档](../docs/SORA_LICENSE_SCOPE.md)。
+
 ## 模块边界
 
 - Gradle module：`zero-symbol-input-view-v2-compose`
