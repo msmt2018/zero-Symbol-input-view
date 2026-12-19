@@ -338,9 +338,6 @@ licensed under the **GNU Affero General Public License, version 3 only
 directory. The official text is also available at
 https://www.gnu.org/licenses/agpl-3.0.html.
 
-The project applies separate additional terms under AGPLv3 Section 7. See the
-module-level `ADDITIONAL-TERMS.md` files. These terms are not part of, and do
-not modify, the GNU-published license text.
 
 This project license does not relicense third-party or imported material.
 Preserve and comply with each such component's original copyright notices and
