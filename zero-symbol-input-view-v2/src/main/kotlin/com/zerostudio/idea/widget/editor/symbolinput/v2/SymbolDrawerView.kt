@@ -1,14 +1,12 @@
 /*
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-/*
- * This file is part of Zero Symbol Input View.
- *
  * Copyright (C) 2026 android_zero
  *
+ * This file is part of zero-Symbol-input-view.
+ *
  * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, version 3 only.
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -16,19 +14,8 @@
  * GNU Affero General Public License for more details.
  *
  * You should have received a copy of the GNU Affero General Public License
- * along with this program. If not, see:
- * https://www.gnu.org/licenses/agpl-3.0.html
- *
- * Project additional terms under AGPLv3 Section 7 are provided in
- * ADDITIONAL-TERMS.md in this module.
- *
- * Modified by android_zero on 2026-11-26: license notice updated.
- *
- * Author: android_zero
- * GitHub: https://github.com/msmt2018
- * WeChat: android_zero
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-
 package com.zerostudio.idea.widget.editor.symbolinput.v2
 
 import android.app.AlertDialog
