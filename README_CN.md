@@ -337,9 +337,9 @@ V1 紧凑 JSON 示例：
 ## 开源许可协议
 
 三个符号输入 Library 模块中由项目作者拥有版权的原创作品，采用
-**GNU Affero 通用公共许可证第三版（仅此版本，AGPL-3.0-only）**。
-仓库根目录及各适用模块提供未经修改的 GNU 官方许可证完整正文；
-官方文本：https://www.gnu.org/licenses/agpl-3.0.html。
+**GNU 通用公共许可证第三版（仅此版本，GPL-3.0-only）**。
+仓库根目录及各适用模块提供未经修改的 GNU GPL 第三版官方许可证完整正文；
+官方文本：https://www.gnu.org/licenses/gpl-3.0.html。
 
 
 本项目许可证不会重新许可第三方或导入的材料。必须保留并遵守这些
