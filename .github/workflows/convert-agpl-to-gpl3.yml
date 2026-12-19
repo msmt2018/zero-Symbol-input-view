@@ -1,4 +1,4 @@
-name: Convert repository AGPL licensing to GNU GPL-3.0
+name: Convert all repository AGPLv3 declarations and headers to GNU GPLv3
 on:
   push:
     paths:
