@@ -27,6 +27,15 @@ V2 是一个独立集成的 Android 符号快捷栏与编辑辅助工具栏库�
 11. [存储与迁移](#11-存储与迁移)
 12. [API 文档](#12-api-文档)
 
+
+## 项目核心模块与 Sora Editor 协议边界
+
+本模块 `zero-symbol-input-view-v2` 是 Zero Symbol Input View 项目的核心开发模块之一。项目的三个核心符号输入模块为旧版 `zero-Symbol-input-view`、本 View V2 模块和 `zero-symbol-input-view-v2-compose`。它们负责符号控件、抽屉交互、符号管理、编辑器中立动作接口和接入适配，不是 Sora Editor 内核。
+
+Sora Editor 仅作为仓库 Demo/集成测试中的一种宿主编辑器，用于验证符号输入与编辑器动作交互。V2 本身不依赖 Sora Editor；宿主通过 `SymbolActionHost` 等编辑器中立契约提供具体操作。Sora Editor 上游代码仍按其 LGPL-2.1 许可独立处理，本模块原创代码的 GPL-3.0 许可不会更改 Sora Editor 的许可，也不会免除发行时对 Sora 组件适用的 LGPL-2.1 义务。
+
+完整说明见[项目协议边界文档](../docs/SORA_LICENSE_SCOPE.md)。
+
 ## 当前公共包结构
 
 - 符号输入控件：`com.zerostudio.idea.widget.editor.symbolinput.v2`
