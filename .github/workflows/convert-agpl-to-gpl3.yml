@@ -1,0 +1,95 @@
+name: Convert repository AGPL licensing to GNU GPL-3.0
+on:
+  push:
+    paths:
+      - .github/workflows/convert-agpl-to-gpl3.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Convert license texts, metadata, documentation and source headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/spdx/license-list-data/main/text/GPL-3.0-only.txt -o /tmp/GPL-3.0-only.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          import re
+
+          root = Path(".")
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          gpl = Path("/tmp/GPL-3.0-only.txt").read_text(encoding="utf-8")
+          changed = []
+          text_ext = {".java", ".kt", ".kts", ".gradle", ".xml", ".md", ".txt", ".yml", ".yaml", ".properties", ".toml", ".pro", ".sh"}
+          for raw in filter(None, paths):
+              p = Path(raw)
+              if not p.is_file() or p.suffix.lower() not in text_ext and p.name not in {"LICENSE", "NOTICE"}:
+                  continue
+              try:
+                  old = p.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              new = old
+              if p.name.upper().startswith("LICENSE") or p.name.upper().startswith("COPYING"):
+                  if "GNU Affero General Public License" in new or "GNU AGPL" in new or "AGPL-3.0" in new:
+                      new = gpl
+              else:
+                  new = re.sub(r"GNU Affero General Public License", "GNU General Public License", new, flags=re.I)
+                  new = re.sub(r"GNU Affero General Public License", "GNU General Public License", new)
+                  new = new.replace("AGPL-3.0-only", "GPL-3.0-only").replace("AGPL-3.0", "GPL-3.0")
+                  new = new.replace("agpl-3.0.html", "gpl-3.0.html")
+                  new = re.sub(r"\bAGPL\b", "GPL", new)
+                  new = re.sub(r"\bAffero\b", "", new)
+                  if p.suffix.lower() in {".java", ".kt", ".kts", ".gradle"}:
+                      lines = new.splitlines(keepends=True)
+                      for i, line in enumerate(lines[:35]):
+                          if "SPDX-License-Identifier:" in line and "GPL-3.0" in line:
+                              indent = line[:len(line) - len(line.lstrip())]
+                              ending = "\n" if line.endswith("\n") else ""
+                              lines[i] = indent + " * This file is licensed under the GNU General Public License v3.0.\n"
+                              if i + 1 < len(lines) and lines[i + 1].lstrip().startswith("*/"):
+                                  lines[i + 1] = lines[i + 1]
+                              break
+                      new = "".join(lines)
+                  elif p.suffix.lower() == ".xml":
+                      new = re.sub(r"<!--\s*SPDX-License-Identifier:\s*GPL-3\.0-only\s*-->", "<!-- Licensed under the GNU General Public License v3.0. -->", new, count=1)
+              if new != old:
+                  p.write_text(new, encoding="utf-8", newline="")
+                  changed.append(raw)
+          for old in list(root.rglob("*")):
+              if old.is_file() and "AGPL" in old.name:
+                  target = old.with_name(old.name.replace("AGPL", "GPL"))
+                  if target.exists():
+                      target.unlink()
+                  old.rename(target)
+          print(f"Converted {len(changed)} tracked text files")
+          for path in changed:
+              print(path)
+          PY
+      - name: Verify no AGPL license declarations remain
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git grep -n -I -E 'AGPL|Affero|agpl-3\.0' -- ':!*.lock'; then
+            echo "AGPL references remain; refusing to commit."
+            exit 1
+          fi
+          test -s LICENSE
+          grep -Fq "GNU GENERAL PUBLIC LICENSE" LICENSE
+          grep -Fq "Version 3, 29 June 2007" LICENSE
+      - name: Commit conversion
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Convert repository licensing from AGPLv3 to GPLv3"
+          git push origin HEAD:main
