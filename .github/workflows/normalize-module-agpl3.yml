@@ -46,7 +46,19 @@ jobs:
               pattern = re.compile(r"(?m)^(\s*(?:\*\s*)?SPDX-License-Identifier:\s*)[^\r\n]*")
               matches = list(pattern.finditer(prefix))
               if matches:
-                  updated = pattern.sub(lambda m: m.group(1) + "AGPL-3.0-only", prefix)
+                  normalized = []
+                  kept = False
+                  for line in prefix.splitlines(keepends=True):
+                      if "SPDX-License-Identifier:" in line:
+                          if kept:
+                              continue
+                          ending = "\\r\\n" if line.endswith("\\r\\n") else ("\\n" if line.endswith("\\n") else "")
+                          indent = re.match(r"^\\s*(?:\\*\\s*)?", line).group(0)
+                          normalized.append(indent + "SPDX-License-Identifier: AGPL-3.0-only" + ending)
+                          kept = True
+                      else:
+                          normalized.append(line)
+                  updated = "".join(normalized)
                   updated += "".join(lines[100:]) if len(lines) > 100 else ""
                   return updated, updated != text
 
