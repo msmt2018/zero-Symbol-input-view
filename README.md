@@ -341,11 +341,11 @@ See [models and actions](zero-symbol-input-view-v2/api-docs/03-models-and-action
 ### License
 
 The original project-authored work in the three symbol-input library modules is
-licensed under the **GNU Affero General Public License, version 3 only
-(AGPL-3.0-only)**. The complete, unmodified license text is provided as
-`LICENSE` at the repository root and in each applicable module's license
-directory. The official text is also available at
-https://www.gnu.org/licenses/agpl-3.0.html.
+licensed under the **GNU General Public License, version 3 only
+(GPL-3.0-only)**. The complete, unmodified GNU GPL version 3 license text is
+provided as `LICENSE` at the repository root and in each applicable module's
+license directory. The official text is also available at
+https://www.gnu.org/licenses/gpl-3.0.html.
 
 
 This project license does not relicense third-party or imported material.
