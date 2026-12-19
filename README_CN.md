@@ -61,6 +61,17 @@ Compose 模块不会通过 `AndroidView` / `AndroidViewBinding` 嵌入旧版符�
 
 两个模块都以编辑器中立为目标，不绑定某一种编辑器内核。宿主负责把受支持的动作映射到当前编辑器。两个 UI artifact 分别构建和发布，UI 类与接入 API 不能互换。选择依赖或复制接入代码前，应先阅读对应模块的专属指南。
 
+
+## 核心模块归属与 Sora Editor 协议边界
+
+以下三个模块是本项目符号输入控件的核心开发交付物：`zero-Symbol-input-view`（旧版 V1）、`zero-symbol-input-view-v2`（Android View 版 V2）和 `zero-symbol-input-view-v2-compose`（Jetpack Compose 版 V2）。其开发范围是符号输入控件、抽屉交互、符号分组与管理、编辑器中立动作契约、数据持久化以及编辑器接入适配，不是开发或再发行 Sora Editor 编辑器内核。
+
+本仓库在 Demo、示例和集成测试环境中使用 Sora Editor 作为实际编辑器内核，用于测试符号控件的插入、动作分发及编辑器接入行为。旧版 V1 保留了对仓库内 editor/language 项目的既有集成依赖。这种测试和集成用途不代表三个符号输入模块属于 Sora Editor 内核，也不代表将 Sora Editor 的源码重新许可。V2 通过编辑器中立接口工作，由宿主适配器将符号动作映射到具体编辑器。
+
+本项目三个符号输入模块中由本项目作者创作、且本项目有权许可的原创代码，适用本项目的 GNU GPL-3.0。Sora Editor 是独立上游组件，其源码、二进制、版权声明和 LGPL-2.1 许可条件仍归其各自权利人所有；本项目的 GPL-3.0 声明不会改变 Sora Editor 自身的许可。若应用或发行包包含或链接 Sora Editor，仍须遵守该组件适用的 LGPL-2.1 要求。本声明不是对第三方组件许可义务的概括豁免。
+
+详细范围见[项目核心模块与 Sora Editor 协议边界说明](docs/SORA_LICENSE_SCOPE.md)，以及 [Sora Editor 上游许可证](https://github.com/Rosemoe/sora-editor/blob/main/LICENSE)。
+
 ## 架构概览
 
 ```text
