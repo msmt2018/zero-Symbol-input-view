@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: \${{ github.ref_name }}
+          ref: main
           fetch-depth: 0
       - name: Normalize module source headers
         shell: bash
@@ -98,4 +98,4 @@ jobs:
             exit 0
           fi
           git commit -m "Standardize three symbol modules on official AGPL-3.0-only"
-          git push origin "HEAD:\${{ github.ref_name }}"
+          git push origin "HEAD:main"
