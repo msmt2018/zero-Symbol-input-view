@@ -14,14 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: \${{ github.ref_name }}
           fetch-depth: 0
       - name: Normalize module source headers
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           roots = (
               Path("zero-Symbol-input-view"),
@@ -40,35 +39,42 @@ jobs:
                   if not path.is_file() or path.suffix.lower() not in suffixes:
                       continue
                   text = path.read_text(encoding="utf-8")
-                  match = re.match(r"^(\\ufeff?)(/\\*.*?\\*/)", text, re.S)
-                  if not match:
+                  prefix = "\ufeff" if text.startswith("\ufeff") else ""
+                  body = text[len(prefix):]
+                  if not body.startswith("/*"):
                       continue
-                  header = match.group(2)
+                  end = body.find("*/")
+                  if end < 0:
+                      continue
+                  header = body[:end + 2]
                   if "SPDX-License-Identifier:" not in header and "AGPL-3.0" not in header:
                       continue
-                  lines = header.splitlines()
                   kept = []
-                  for line in lines:
+                  for line in header.splitlines():
                       if "SPDX-License-Identifier:" in line:
                           kept.append(" * SPDX-License-Identifier: AGPL-3.0-only")
-                      elif re.search(
-                          r"License Information:|This file is distributed under the following licenses|"
-                          r"cumulatively to the same work|GNU Affero General Public License v3\\.0 only|"
-                          r"GNU General Public License v3\\.0 only|Apache License 2\\.0|"
-                          r"SPDX operator|Project additional terms:|License text:",
-                          line,
-                      ):
+                      elif any(term in line for term in (
+                          "License Information:",
+                          "This file is distributed under the following licenses",
+                          "cumulatively to the same work",
+                          "GNU Affero General Public License v3.0 only",
+                          "GNU General Public License v3.0 only",
+                          "Apache License 2.0",
+                          "SPDX operator",
+                          "Project additional terms:",
+                          "License text:",
+                      )):
                           continue
-                      elif line.startswith("/*") or line.strip() == "*/" or re.search(
-                          r"This file is part of|Copyright|Author:", line
+                      elif line.startswith("/*") or line.strip() == "*/" or any(
+                          term in line for term in ("This file is part of", "Copyright", "Author:")
                       ):
                           kept.append(line)
-                  normalized = re.sub(r"\\n{2,}", "\\n", "\\n".join(kept))
+                  normalized = "\n".join(kept)
                   if "SPDX-License-Identifier: AGPL-3.0-only" not in normalized:
                       raise SystemExit(f"Could not normalize license header: {path}")
-                  updated = normalized + "\\n" + text[match.end():].lstrip("\\r\\n")
+                  updated = prefix + normalized + "\n" + body[end + 2:].lstrip("\r\n")
                   if updated != text:
-                      path.write_text(updated, encoding="utf-8", newline="\\n")
+                      path.write_text(updated, encoding="utf-8")
                       changed.append(str(path))
           print(f"Normalized {len(changed)} files")
           for item in changed:
@@ -92,4 +98,4 @@ jobs:
             exit 0
           fi
           git commit -m "Standardize three symbol modules on official AGPL-3.0-only"
-          git push origin "HEAD:${{ github.ref_name }}"
+          git push origin "HEAD:\${{ github.ref_name }}"
