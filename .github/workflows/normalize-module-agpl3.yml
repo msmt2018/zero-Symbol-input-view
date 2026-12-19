@@ -118,3 +118,4 @@ jobs:
           fi
           git commit -m "Normalize Java XML Kotlin and Gradle headers to AGPL-3.0-only"
           git push origin HEAD:main
+
