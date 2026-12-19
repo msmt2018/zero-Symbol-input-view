@@ -69,6 +69,15 @@ Use this module when the host screen is already built with Jetpack Compose. Keep
 
 Both modules are intended to keep symbol data and editor commands independent of a particular editor engine. The host is responsible for mapping supported operations to its active editor. The two UI artifacts are separately built and published; their UI classes and integration APIs are not interchangeable. Consult the module-specific guide before choosing dependencies or copying integration code.
 
+
+## Project Core Modules and Sora Editor License Boundary
+
+The three symbol-input modules — `zero-Symbol-input-view` (legacy V1), `zero-symbol-input-view-v2` (View V2), and `zero-symbol-input-view-v2-compose` (Compose V2) — are the core development deliverables of this project. Their purpose is to develop reusable symbol-input controls, drawer UI, symbol management, editor-neutral action contracts and editor integration adapters.
+
+Sora Editor is used in the repository's demo and integration-test environment as an editor engine to test symbol-control behavior. The legacy V1 module retains its existing integration dependency on the in-repository editor/language projects. This does not make the symbol-input modules the Sora Editor core or a relicensing of Sora Editor. V2 is editor-neutral and can be connected to Sora or another editor through a host-provided adapter.
+
+The original code authored for these three symbol-input modules is licensed under this project's GNU GPL-3.0 terms. Sora Editor remains a separate upstream component under LGPL-2.1; its own source, binaries, copyright notices and license obligations are not changed by this project's license. Where an application or distribution includes or links Sora Editor, the LGPL-2.1 requirements applicable to that component still apply. This declaration does not claim a blanket exemption from third-party license obligations. See [the detailed license-boundary statement](docs/SORA_LICENSE_SCOPE.md) and [Sora Editor's upstream license](https://github.com/Rosemoe/sora-editor/blob/main/LICENSE).
+
 ## Architecture
 
 ```text
