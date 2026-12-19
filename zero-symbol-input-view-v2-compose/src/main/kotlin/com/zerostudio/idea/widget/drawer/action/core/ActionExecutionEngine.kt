@@ -1,10 +1,9 @@
 /*
  * This file is part of zero-Symbol-input-view-V2 Compose.
  * Copyright (C) 2026 android_zero
- * SPDX-License-Identifier: AGPL-3.0-only AND GPL-3.0-only AND Apache-2.0
+ * SPDX-License-Identifier: AGPL-3.0-only
  * Author: android_zero · https://github.com/msmt2018
  */
-
 package com.zerostudio.idea.widget.drawer.action.core
 
 /**

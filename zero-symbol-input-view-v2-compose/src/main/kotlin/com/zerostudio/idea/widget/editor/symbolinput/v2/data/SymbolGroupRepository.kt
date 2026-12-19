@@ -1,21 +1,9 @@
 /*
  * This file is part of zero-Symbol-input-view-V2.
- *
  * Copyright (C) 2026 android_zero
- *
- * SPDX-License-Identifier: AGPL-3.0-only AND GPL-3.0-only AND Apache-2.0
- *
- * License Information:
- *
- * This file is distributed under the AGPL-3.0-only, GPL-3.0-only and
- * Apache-2.0 licenses cumulatively. See the repository license files for
- * the complete terms.
- *
+ * SPDX-License-Identifier: AGPL-3.0-only
  * Author: android_zero
- * GitHub: https://github.com/msmt2018
- * WeChat: android_zero
  */
-
 package com.zerostudio.idea.widget.editor.symbolinput.v2.data
 
 import com.zerostudio.idea.widget.editor.symbolinput.v2.model.SymbolGroup

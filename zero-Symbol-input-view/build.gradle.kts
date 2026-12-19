@@ -2,8 +2,6 @@
  * This file is part of Zero Symbol Input View.
  * Copyright (C) 2026 android_zero
  * SPDX-License-Identifier: AGPL-3.0-only
- * License text: https://www.gnu.org/licenses/agpl-3.0.html
- * Project additional terms: ADDITIONAL-TERMS.md
  */
 plugins {
     id("com.android.library")

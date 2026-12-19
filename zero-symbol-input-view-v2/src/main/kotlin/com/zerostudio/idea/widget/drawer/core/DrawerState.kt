@@ -2,10 +2,7 @@
  * This file is part of Zero Symbol Input View.
  * Copyright (C) 2026 android_zero
  * SPDX-License-Identifier: AGPL-3.0-only
- * License text: https://www.gnu.org/licenses/agpl-3.0.html
- * Project additional terms: ADDITIONAL-TERMS.md
  */
-
 package com.zerostudio.idea.widget.drawer.core
 
 /** Runtime snapshot shared by the container and application-facing controller. */
