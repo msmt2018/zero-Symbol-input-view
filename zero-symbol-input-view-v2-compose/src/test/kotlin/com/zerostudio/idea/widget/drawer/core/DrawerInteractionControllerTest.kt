@@ -1,3 +1,6 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 package com.zerostudio.idea.widget.drawer.core
 
 import org.junit.Assert.assertEquals

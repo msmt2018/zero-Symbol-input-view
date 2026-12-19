@@ -1,3 +1,6 @@
+<!--
+ * SPDX-License-Identifier: AGPL-3.0-only
+ -->
 <resources>
     <string-array name="symbol_action_names">
         <item>@string/action_insert_text</item>

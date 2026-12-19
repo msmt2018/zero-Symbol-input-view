@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+ * SPDX-License-Identifier: AGPL-3.0-only
+ -->
 <resources>
     <string name="symbol_accessibility_tap_long_press">%1$s，短按%2$s，长按%3$s</string>
     <string name="group_indicator_style_3d_roller">3D 滚轮</string>

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+ * SPDX-License-Identifier: AGPL-3.0-only
+ -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/action_tab_move_left" android:title="@string/tab_action_move_left" />
     <item android:id="@+id/action_tab_move_right" android:title="@string/tab_action_move_right" />

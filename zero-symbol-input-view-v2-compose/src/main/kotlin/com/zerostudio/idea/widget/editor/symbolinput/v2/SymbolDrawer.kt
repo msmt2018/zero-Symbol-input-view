@@ -1,4 +1,7 @@
 /*
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+/*
  * This file is part of Zero Symbol Input View.
  *
  * Copyright (C) 2026 android_zero

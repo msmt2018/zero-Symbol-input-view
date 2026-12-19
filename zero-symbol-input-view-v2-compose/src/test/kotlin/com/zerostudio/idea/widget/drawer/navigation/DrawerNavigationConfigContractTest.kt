@@ -7,7 +7,6 @@
 /*
  * This file is part of ZeroStudio.
  * Copyright (C) 2026 android_zero
- * SPDX-License-Identifier: AGPL-3.0-only
  */
 package com.zerostudio.idea.widget.drawer.navigation
 

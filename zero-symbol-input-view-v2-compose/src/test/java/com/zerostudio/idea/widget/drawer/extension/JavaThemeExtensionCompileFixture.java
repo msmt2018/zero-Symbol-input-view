@@ -1,3 +1,6 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 package com.zerostudio.idea.widget.drawer.extension;
 
 import com.zerostudio.idea.widget.editor.symbolinput.v2.settings.SymbolDrawerSettings;

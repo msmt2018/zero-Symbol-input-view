@@ -1,3 +1,6 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 package com.zerostudio.idea.widget.editor.symbolinput.v2
 
 import androidx.compose.foundation.layout.Box
