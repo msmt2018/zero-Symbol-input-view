@@ -1,0 +1,95 @@
+name: Standardize module source headers to official AGPL-3.0
+
+on:
+  push:
+    paths:
+      - ".github/workflows/standardize-agpl3-module-headers.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  standardize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - name: Normalize module source headers
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          roots = (
+              Path("zero-Symbol-input-view"),
+              Path("zero-symbol-input-view-v2"),
+              Path("zero-symbol-input-view-v2-compose"),
+          )
+          suffixes = {
+              ".kt", ".kts", ".java", ".gradle", ".xml", ".cpp", ".cc",
+              ".c", ".h", ".hpp", ".rs", ".swift", ".m", ".mm"
+          }
+          changed = []
+          for root in roots:
+              if not root.is_dir():
+                  raise SystemExit(f"Missing module directory: {root}")
+              for path in root.rglob("*"):
+                  if not path.is_file() or path.suffix.lower() not in suffixes:
+                      continue
+                  text = path.read_text(encoding="utf-8")
+                  match = re.match(r"^(\\ufeff?)(/\\*.*?\\*/)", text, re.S)
+                  if not match:
+                      continue
+                  header = match.group(2)
+                  if "SPDX-License-Identifier:" not in header and "AGPL-3.0" not in header:
+                      continue
+                  lines = header.splitlines()
+                  kept = []
+                  for line in lines:
+                      if "SPDX-License-Identifier:" in line:
+                          kept.append(" * SPDX-License-Identifier: AGPL-3.0-only")
+                      elif re.search(
+                          r"License Information:|This file is distributed under the following licenses|"
+                          r"cumulatively to the same work|GNU Affero General Public License v3\\.0 only|"
+                          r"GNU General Public License v3\\.0 only|Apache License 2\\.0|"
+                          r"SPDX operator|Project additional terms:|License text:",
+                          line,
+                      ):
+                          continue
+                      elif line.startswith("/*") or line.strip() == "*/" or re.search(
+                          r"This file is part of|Copyright|Author:", line
+                      ):
+                          kept.append(line)
+                  normalized = re.sub(r"\\n{2,}", "\\n", "\\n".join(kept))
+                  if "SPDX-License-Identifier: AGPL-3.0-only" not in normalized:
+                      raise SystemExit(f"Could not normalize license header: {path}")
+                  updated = normalized + "\\n" + text[match.end():].lstrip("\\r\\n")
+                  if updated != text:
+                      path.write_text(updated, encoding="utf-8", newline="\\n")
+                      changed.append(str(path))
+          print(f"Normalized {len(changed)} files")
+          for item in changed:
+              print(item)
+          PY
+      - name: Remove non-standard additional terms and temporary workflow
+        shell: bash
+        run: |
+          rm -f zero-Symbol-input-view/ADDITIONAL-TERMS.md
+          rm -f zero-symbol-input-view-v2/ADDITIONAL-TERMS.md
+          rm -f zero-symbol-input-view-v2-compose/ADDITIONAL-TERMS.md
+          rm -f .github/workflows/standardize-agpl3-module-headers.yml
+      - name: Commit and push
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add zero-Symbol-input-view zero-symbol-input-view-v2 zero-symbol-input-view-v2-compose .github/workflows
+          if git diff --cached --quiet; then
+            echo "No changes required."
+            exit 0
+          fi
+          git commit -m "Standardize three symbol modules on official AGPL-3.0-only"
+          git push origin "HEAD:${{ github.ref_name }}"
