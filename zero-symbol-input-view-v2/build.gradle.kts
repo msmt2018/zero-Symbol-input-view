@@ -95,8 +95,8 @@ afterEvaluate {
 
                     licenses {
                         license {
-                            name.set("GNU Affero General Public License v3.0 only (AGPL-3.0-only)")
-                            url.set("https://www.gnu.org/licenses/agpl-3.0.html")
+                            name.set("GNU General Public License v3.0 only (GPL-3.0-only)")
+                            url.set("https://www.gnu.org/licenses/gpl-3.0.html")
                             distribution.set("repo")
                         }
                     }
