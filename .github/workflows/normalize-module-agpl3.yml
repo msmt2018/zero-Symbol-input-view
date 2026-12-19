@@ -1,0 +1,120 @@
+name: Normalize AGPL-3 headers in three modules
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/normalize-module-agpl3.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Replace headers in every Java, XML, Kotlin and Gradle DSL file
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          roots = [
+              Path("zero-Symbol-input-view"),
+              Path("zero-symbol-input-view-v2"),
+              Path("zero-symbol-input-view-v2-compose"),
+          ]
+          extensions = {".java", ".xml", ".kt", ".kts", ".gradle"}
+          spdx = "SPDX-License-Identifier: AGPL-3.0-only"
+          changed = []
+          checked = 0
+          skipped_binary = []
+
+          def replace_header(text, path):
+              lines = text.splitlines(keepends=True)
+              if not lines:
+                  return text, False
+              # Preserve XML declaration as the first line.
+              insert_at = 1 if path.suffix.lower() == ".xml" and lines[0].lstrip().startswith("<?xml") else 0
+              prefix = "".join(lines[:min(len(lines), 100)])
+              pattern = re.compile(r"(?m)^(\s*(?:\*\s*)?SPDX-License-Identifier:\s*)[^\r\n]*")
+              matches = list(pattern.finditer(prefix))
+              if matches:
+                  updated = pattern.sub(lambda m: m.group(1) + "AGPL-3.0-only", prefix)
+                  updated += "".join(lines[100:]) if len(lines) > 100 else ""
+                  return updated, updated != text
+
+              if path.suffix.lower() == ".xml":
+                  header = "<!--\n * SPDX-License-Identifier: AGPL-3.0-only\n -->\n"
+              else:
+                  header = "/*\n * SPDX-License-Identifier: AGPL-3.0-only\n */\n"
+              new_lines = lines[:]
+              new_lines.insert(insert_at, header)
+              return "".join(new_lines), True
+
+          for root in roots:
+              if not root.is_dir():
+                  raise SystemExit(f"Missing module directory: {root}")
+              for path in sorted(root.rglob("*")):
+                  if not path.is_file() or path.suffix.lower() not in extensions:
+                      continue
+                  checked += 1
+                  try:
+                      original = path.read_text(encoding="utf-8")
+                  except (UnicodeDecodeError, OSError):
+                      skipped_binary.append(str(path))
+                      continue
+                  updated, did_change = replace_header(original, path)
+                  if did_change:
+                      path.write_text(updated, encoding="utf-8", newline="")
+                      changed.append(str(path))
+
+          print(f"Checked files: {checked}")
+          print(f"Changed files: {len(changed)}")
+          for path in changed:
+              print(f"UPDATED {path}")
+          if skipped_binary:
+              print("Skipped unreadable files:")
+              for path in skipped_binary:
+                  print(path)
+
+          # Validate every eligible file has exactly the required SPDX identifier in its header.
+          errors = []
+          for root in roots:
+              for path in root.rglob("*"):
+                  if not path.is_file() or path.suffix.lower() not in extensions:
+                      continue
+                  try:
+                      head = "\n".join(path.read_text(encoding="utf-8").splitlines()[:100])
+                  except (UnicodeDecodeError, OSError):
+                      errors.append(f"Unreadable: {path}")
+                      continue
+                  ids = re.findall(r"(?m)^\s*(?:\*\s*)?SPDX-License-Identifier:\s*(.+?)\s*$", head)
+                  if len(ids) != 1 or ids[0] != "AGPL-3.0-only":
+                      errors.append(f"Invalid header ({ids}): {path}")
+          if errors:
+              print("\n".join(errors))
+              raise SystemExit(f"Header validation failed for {len(errors)} files.")
+          print("PASS: every Java/XML/Kotlin/Gradle DSL file in all three modules has one AGPL-3.0-only SPDX header.")
+          PY
+
+      - name: Commit all normalized file headers and remove temporary workflow
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f .github/workflows/normalize-module-agpl3.yml
+          git add -u -- zero-Symbol-input-view zero-symbol-input-view-v2 zero-symbol-input-view-v2-compose .github/workflows/normalize-module-agpl3.yml
+          git add -- zero-Symbol-input-view zero-symbol-input-view-v2 zero-symbol-input-view-v2-compose
+          if git diff --cached --quiet; then
+            echo "No changes required; all headers already comply."
+            exit 0
+          fi
+          git commit -m "Normalize Java XML Kotlin and Gradle headers to AGPL-3.0-only"
+          git push origin HEAD:main
