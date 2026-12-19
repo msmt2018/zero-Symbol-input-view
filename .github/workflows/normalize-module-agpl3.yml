@@ -52,8 +52,8 @@ jobs:
                       if "SPDX-License-Identifier:" in line:
                           if kept:
                               continue
-                          ending = "\\r\\n" if line.endswith("\\r\\n") else ("\\n" if line.endswith("\\n") else "")
-                          indent = re.match(r"^\\s*(?:\\*\\s*)?", line).group(0)
+                          ending = "\n" if line.endswith("\n") else ""
+                          indent = " * " if line.lstrip().startswith("*") else ""
                           normalized.append(indent + "SPDX-License-Identifier: AGPL-3.0-only" + ending)
                           kept = True
                       else:
